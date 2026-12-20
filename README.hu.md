@@ -23,6 +23,23 @@ Gyakorlati, **teljesen visszafordítható** útmutató, amivel egy névtelen **T
 
 ---
 
+## Egykattintásos telepítés (Windows)
+
+Nyisd meg duplán a repo gyökerében lévő **`setup.bat`** fájlt, és csak a **projektor IP-címét** kell beírni — minden más automatikus:
+
+1. Megkeresi az ADB-t (`platform-tools\adb.exe` a repo mellett, PATH-on, vagy automatikusan letölti az Android platform-tools-t).
+2. Lefuttatja az `adb connect <ip>:5555` parancsot, és megvárja, hogy a projektor válaszoljon (`device`).
+3. Kiinduló állapot mentése (`baseline\`), beállítások alkalmazása (oldalsó telepítés engedélyezve, csomagellenőrző ki, 0,5× animációk, 24 órás óra, automatikus idő/időzóna).
+4. Telepíti az appokat az `apks\` mappából — a hiányzó APK-kat automatikusan letölti a hivatalos URL-ről; a már telepített appokat kihagyja.
+5. Lefuttatja a visszafordítható debloat listát, és a **Projectivy**-t állítja be Home-nak (OEM desktop letiltva).
+6. Megírja a `remote\config.json` fájlt, elindítja a **telefonos távirányító szervert** a 8090-es porton, kiírja a `http://<PC-IP>:8090` címet, és létrehozza a Windows Startup parancsikont (`ProjectorRemoteServer.vbs`), így a szerver bejelentkezéskor automatikusan indul.
+
+A `remote\start-remote.bat` szintén bekéri a projektor IP-jét, és elmenti a `config.json`-ba a szerver indítása előtt — nem kell kézzel szerkeszteni a JSON-t.
+
+Feltétel: a projektoron már be van kapcsolva az USB debugging (1. lépés lent), és a PC-n Python 3 van a telefonos távirányító szerverhez.
+
+---
+
 ## Eszköz adatai
 
 | Elem | Érték |

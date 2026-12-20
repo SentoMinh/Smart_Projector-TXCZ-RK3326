@@ -23,6 +23,23 @@ Hướng dẫn thực tế, **có thể hoàn tác toàn bộ**, để biến m�
 
 ---
 
+## Cài đặt một cú nhấp (Windows)
+
+Nháy đúp **`setup.bat`** ở thư mục gốc repo và chỉ cần nhập **địa chỉ IP của máy chiếu** — mọi thứ còn lại tự động:
+
+1. Tìm ADB (`platform-tools\adb.exe` cạnh repo, trên PATH, hoặc tự tải Android platform-tools).
+2. Chạy `adb connect <ip>:5555` và chờ máy chiếu phản hồi (`device`).
+3. Lưu baseline (`baseline\`), áp dụng cài đặt (cho cài ngoài store, tắt kiểm tra gói, animation 0.5×, đồng hồ 24 h, tự động giờ/múi giờ).
+4. Cài ứng dụng từ `apks\` — APK nào thiếu sẽ tự tải từ URL chính thức; ứng dụng đã cài sẽ được bỏ qua.
+5. Chạy danh sách debloat hoàn tác được và đặt **Projectivy** làm Home (tắt desktop OEM).
+6. Ghi `remote\config.json`, khởi động **máy chủ điều khiển bằng điện thoại** ở cổng 8090, in `http://<IP-PC>:8090`, và tạo lối tắt Startup `ProjectorRemoteServer.vbs` để tự chạy khi đăng nhập Windows.
+
+`remote\start-remote.bat` giờ cũng hỏi IP máy chiếu và lưu vào `config.json` trước khi chạy server — không cần sửa JSON thủ công.
+
+Điều kiện: máy chiếu đã bật USB debugging (Bước 1 bên dưới) và PC có Python 3 cho server điều khiển.
+
+---
+
 ## Thông tin thiết bị
 
 | Mục | Giá trị |

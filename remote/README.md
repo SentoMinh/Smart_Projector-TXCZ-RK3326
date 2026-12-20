@@ -10,7 +10,12 @@ Lost the remote? Scan the QR code on the projector's home screen with your phone
 
 ## 1. Start the remote server on the PC
 
-1. Edit `config.json` (or set `ADB_DEVICE` / `ADB_PATH` environment variables):
+**Easiest — `start-remote.bat`:** double-click it, type the **projector IP address** when asked
+(the IP is saved to `config.json`, ADB is auto-detected, then the server starts and prints the
+phone URL). Or run the full **`..\setup.bat`** once — it installs everything and starts this
+server for you (plus a logon auto-start shortcut).
+
+Manual way — edit `config.json` (or set `ADB_DEVICE` / `ADB_PATH` environment variables):
 
 ```json
 {
@@ -20,9 +25,9 @@ Lost the remote? Scan the QR code on the projector's home screen with your phone
 }
 ```
 
-2. Run `start-remote.bat` (or `python remote_server.py`).
-   It prints `http://<PC-IP>:8090` — open that on the phone (same Wi-Fi/LAN as the PC).
-   Keep the window open (or start it hidden at logon, see below).
+Then run `python remote_server.py`.
+It prints `http://<PC-IP>:8090` — open that on the phone (same Wi-Fi/LAN as the PC).
+Keep the window open (or use the logon auto-start below).
 
 ## 2. What the phone page can do
 

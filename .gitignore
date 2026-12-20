@@ -7,6 +7,10 @@ __pycache__/
 .DS_Store
 Thumbs.db
 
+# generated / downloaded by setup.bat
+baseline/
+platform-tools/
+
 # phone remote local files
 remote/config.json
 remote/remote.log

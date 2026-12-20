@@ -23,6 +23,23 @@
 
 ---
 
+## 一键安装（Windows）
+
+双击仓库根目录的 **`setup.bat`**，只需手动输入**投影仪 IP 地址**，其余全自动：
+
+1. 自动寻找 ADB（仓库旁的 `platform-tools\adb.exe`、PATH，或自动下载 Android platform-tools）。
+2. 执行 `adb connect <ip>:5555` 并等待投影仪进入 `device` 状态。
+3. 保存基线（`baseline\`），应用设置（允许侧载、关闭安装校验、0.5× 动画、24 小时制、自动时间/时区）。
+4. 从 `apks\` 安装应用 — 缺失的 APK 自动从官方地址下载；已安装的应用会跳过。
+5. 执行可逆精简列表，并将 **Projectivy** 设为默认桌面（禁用 OEM 桌面）。
+6. 写入 `remote\config.json`，启动 **手机遥控服务器**（端口 8090），显示 `http://<PC-IP>:8090`，并创建 Windows 启动快捷方式 `ProjectorRemoteServer.vbs`，登录后自动启动。
+
+`remote\start-remote.bat` 现在也会提示输入投影仪 IP 并写入 `config.json`，无需手动编辑 JSON。
+
+前提：投影仪已开启 USB 调试（见下方第 1 步），PC 已安装 Python 3（用于手机遥控服务器）。
+
+---
+
 ## 设备信息
 
 | 项目 | 值 |

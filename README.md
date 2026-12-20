@@ -24,6 +24,23 @@ A practical, fully reversible guide to turning a no-name **TXCZ "Smart_Projector
 
 ---
 
+## One-click setup (Windows)
+
+Double-click **`setup.bat`** in the repo root and type **only the projector IP address** — everything else is automatic:
+
+1. Finds ADB (`platform-tools\adb.exe` next to the repo, on PATH, or downloads Android platform-tools automatically).
+2. Runs `adb connect <ip>:5555` and waits until the projector answers (`device`).
+3. Saves a baseline (`baseline\`), applies the settings (sideloading allowed, package verifier off, 0.5× animations, 24 h clock, auto time/zone).
+4. Installs the apps from `apks\` — any missing APK is downloaded automatically from its official URL; already-installed apps are skipped.
+5. Runs the reversible debloat list and sets **Projectivy** as Home (OEM desktop disabled).
+6. Writes `remote\config.json`, starts the **phone remote server** on port 8090, prints `http://<PC-IP>:8090`, and creates the Windows Startup shortcut `ProjectorRemoteServer.vbs` so the server starts at logon.
+
+`remote\start-remote.bat` also prompts for the projector IP now and saves it to `config.json` before starting the server — no manual JSON editing.
+
+Prerequisites: the projector must already have USB debugging enabled (Step 1 below) and Python 3 installed on the PC for the phone remote server.
+
+---
+
 ## Hardware & firmware
 
 | Item | Value |
@@ -48,6 +65,7 @@ More details, full port scan and baseline package list: **[`docs/DEVICE_INFO.md`
 
 ```
 Smart_Projector-TXCZ-RK3326/
+├─ setup.bat              Windows one-click setup (asks only for the projector IP)
 ├─ README.md · README.vi.md · README.hu.md · README.zh.md
 ├─ LICENSE
 ├─ docs/
@@ -69,8 +87,9 @@ Smart_Projector-TXCZ-RK3326/
 │  ├─ AndroidManifest.xml · java/... · res/...   tiny QR overlay app (AccessibilityService)
 │  └─ build.ps1           Gradle-free build (aapt2 + javac + d8 + apksigner)
 └─ scripts/
-   ├─ debloat.ps1         batch disable / restore / list (no files in /system touched)
-   └─ adb_ui.py           small ADB UI helper (tap / key / dump UI)
+   ├─ setup.ps1          payload for setup.bat (apps, debloat, home, remote server)
+   ├─ debloat.ps1        batch disable / restore / list (no files in /system touched)
+   └─ adb_ui.py          small ADB UI helper (tap / key / dump UI)
 ```
 
 Third-party APKs are **not** redistributed here; the helper page links to their official sources.

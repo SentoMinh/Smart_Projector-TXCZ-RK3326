@@ -21,7 +21,7 @@ import urllib.parse
 ROOT = os.path.dirname(os.path.abspath(__file__))
 CFG = {}
 try:
-    with open(os.path.join(ROOT, "config.json"), encoding="utf-8") as _f:
+    with open(os.path.join(ROOT, "config.json"), encoding="utf-8-sig") as _f:
         CFG = json.load(_f)
 except Exception:
     CFG = {}

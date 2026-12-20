@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart_Projector ADB Helper</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px 28px 48px; background:#101214; color:#e8e8e8; font-family:"Segoe UI", Roboto, Arial, sans-serif; }
+  h1 { font-size: 30px; margin: 0 0 6px; color:#fff; }
+  h2 { font-size: 22px; margin: 30px 0 10px; color:#9ad1ff; border-bottom:1px solid #2a2f36; padding-bottom:6px; }
+  p, li { font-size: 18px; line-height: 1.45; color:#c9ced6; }
+  .note { background:#18202a; border-left:4px solid #3d8bfd; padding:10px 14px; border-radius:4px; margin:10px 0 16px; font-size:17px; }
+  .grid { display:flex; flex-wrap:wrap; gap:12px; }
+  a.btn { display:flex; flex-direction:column; justify-content:center; min-width:300px; flex: 1 1 300px; max-width: 640px; padding:16px 20px; border-radius:10px; background:#1f2733; color:#fff; text-decoration:none; font-size:20px; font-weight:600; border:3px solid #2b3644; outline:none; }
+  a.btn small { display:block; font-weight:400; font-size:14px; color:#9fb0c6; margin-top:4px; word-break:break-all; }
+  a.btn:focus, a.btn:hover { background:#2b3a4f; border-color:#ffd54a; color:#fff; }
+  a.btn.primary { background:#1e4620; border-color:#3c8a41; }
+  a.btn.primary:focus, a.btn.primary:hover { background:#2a6a2e; border-color:#ffd54a; }
+  code { background:#1b1f24; padding:2px 6px; border-radius:4px; font-size:15px; }
+  ol { padding-left: 24px; }
+  footer { margin-top: 40px; padding-top: 14px; border-top: 1px solid #2a2f36; color:#8b97a8; font-size:15px; }
+</style>
+</head>
+<body>
+<h1>Smart_Projector / TXCZ RK3326 &mdash; ADB Helper</h1>
+<p>Open this page in the projector's <b>Chrome</b> browser. Use the remote D-pad to focus a button and press OK.</p>
+
+<div class="note">Android only lets a web page start hidden Settings screens when the link is <b>tapped / activated</b> in Chrome (not typed into the address bar). If a button does nothing, try the next one.</div>
+
+<h2>1. Open hidden Settings / Developer Options</h2>
+<div class="grid">
+  <a class="btn primary" href="intent://com.android.tv.settings/#Intent;scheme=android-app;end">Open Android TV Settings<small>intent://com.android.tv.settings/ (OEM Settings app on this firmware)</small></a>
+  <a class="btn primary" href="intent:#Intent;component=com.android.tv.settings/.MainSettings;end">Open TvSettings (explicit)<small>component=com.android.tv.settings/.MainSettings</small></a>
+  <a class="btn primary" href="intent:#Intent;action=android.settings.APPLICATION_DEVELOPMENT_SETTINGS;end">Open Developer Options (action)<small>action=android.settings.APPLICATION_DEVELOPMENT_SETTINGS</small></a>
+  <a class="btn" href="intent:#Intent;component=com.android.settings/.Settings$DevelopmentSettingsDashboardActivity;end">Open Developer Options (AOSP class)<small>com.android.settings/.Settings$DevelopmentSettingsDashboardActivity</small></a>
+  <a class="btn" href="intent://com.android.settings/#Intent;scheme=android-app;end">Open Stock Android Settings<small>intent://com.android.settings/ (if present)</small></a>
+  <a class="btn" href="intent:#Intent;action=android.settings.SETTINGS;end">Open System Settings (action)<small>action=android.settings.SETTINGS</small></a>
+  <a class="btn" href="intent:#Intent;action=android.settings.SECURITY_SETTINGS;end">Open Security Settings<small>action=android.settings.SECURITY_SETTINGS</small></a>
+</div>
+
+<h2>2. Let Chrome install APKs</h2>
+<div class="note">After tapping, find <b>Chrome</b> in the list and enable <b>Allow from this source</b>. If the list does not open, go through Settings &rarr; Apps &rarr; Special app access &rarr; Install unknown apps.</div>
+<div class="grid">
+  <a class="btn primary" href="intent:#Intent;action=android.settings.MANAGE_UNKNOWN_APP_SOURCES;end">Install unknown apps (list)<small>action=android.settings.MANAGE_UNKNOWN_APP_SOURCES</small></a>
+  <a class="btn" href="intent:#Intent;action=android.settings.APPLICATION_DETAILS_SETTINGS;data=package%3Acom.android.chrome;end">Chrome App Info<small>action=APPLICATION_DETAILS_SETTINGS data=package:com.android.chrome</small></a>
+</div>
+
+<h2>3. How to enable ADB on this firmware</h2>
+<ol>
+  <li><b>Vendor route (works on TXCZ builds):</b> Settings &rarr; <b>Other settings</b> &rarr; <b>More settings</b> &rarr; <b>Device preferences</b> &rarr; <b>About</b>. Click <b>Version number / Build number</b> many times (7&ndash;20). On this unit it answers <i>&ldquo;already a developer&rdquo;</i>. Go back and open <b>Developer options</b>, enable <b>USB debugging</b> / <b>Network debugging</b>.</li>
+  <li><b>Stock route:</b> stock Android Settings &rarr; System &rarr; About &rarr; tap <b>Build number</b> 7 times &rarr; System &rarr; <b>Developer options</b> &rarr; enable <b>USB debugging</b> / <b>Wireless debugging</b>.</li>
+  <li>The firmware is <code>userdebug</code> with <code>service.adb.tcp.port=5555</code> and <code>ro.adb.secure=0</code>: once debugging is on, ADB listens on <code>&lt;projector-ip&gt;:5555</code>.</li>
+  <li>From the PC: <code>adb connect &lt;projector-ip&gt;:5555</code> (then optionally <code>adb root</code>).</li>
+</ol>
+
+<h2>4. Apps to install</h2>
+<div class="note">On this firmware CH Play / OEM stores may refuse to download apps. Sideloading via <code>adb install</code> works reliably. Official download pages:</div>
+<div class="grid">
+  <a class="btn" href="https://github.com/spocky/miproja1/releases">Projectivy Launcher<small>GitHub releases &middot; fast ad-free TV launcher</small></a>
+  <a class="btn" href="https://github.com/yuliskov/SmartTube/releases">SmartTube<small>GitHub releases &middot; pick the latest stable armeabi-v7a APK for this 32-bit SoC</small></a>
+  <a class="btn" href="https://github.com/moonlight-stream/moonlight-android/releases">Moonlight<small>GitHub releases &middot; game / desktop streaming from a PC running Sunshine or Apollo</small></a>
+  <a class="btn" href="https://get.videolan.org/vlc-android/">VLC for Android<small>Official VideoLAN mirror &middot; pick the armeabi-v7a APK</small></a>
+  <a class="btn" href="https://auroraoss.com/downloads/AuroraStore/Latest/latest.apk">Aurora Store<small>Official auroraoss.com &middot; anonymous Google Play client</small></a>
+  <a class="btn" href="https://github.com/ActivityLauncher/ActivityLauncher/releases">Activity Launcher<small>GitHub releases &middot; use 1.9.2 on old builds if the newest fails to parse</small></a>
+  <a class="btn" href="https://github.com/roys/java-android-developertools">Developer Tools (Roy Solberg)<small>GitHub repository with APK downloads &middot; opens Developer Options directly</small></a>
+</div>
+<p style="font-size:15px;color:#8b97a8">Optional offline copies: put APKs into <code>site/apk/</code> and they appear at <code>/apk/&lt;filename&gt;</code> on this server.</p>
+
+<footer>Created by <b>Sento Minh</b> &middot; Smart_Projector / TXCZ RK3326 Android 11 setup project &middot; use at your own risk.</footer>
+</body>
+</html>

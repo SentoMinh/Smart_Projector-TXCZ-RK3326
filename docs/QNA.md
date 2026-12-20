@@ -83,6 +83,37 @@ overlay (plus the persistent notification and `GET /api/status`) with the new IP
 Just connect the projector to the new Wi-Fi once (Settings → Network) and rescan the QR
 code with the phone. Guest/isolated Wi-Fi that blocks device-to-device traffic won't work.
 
+### Why did SmartTube's Send not search (clicked a video / only showed suggestions)?
+SmartTube only refreshes autocomplete tags while text changes; its search starts from the
+magnifier button, and with the TV keyboard (IME) open it skips video search entirely.
+Also the phone used to fall back to `adb input text` when no text field was focused, which
+typed random keys into SmartTube's home screen. Now: the IME window is ignored by context
+detection (SmartTube stays the detected app), sending text on SmartTube opens search if
+needed, sets the text with `ACTION_SET_TEXT`, then clicks `lb_search_bar_search_orb` — so
+results always appear. In any other app without a text field, `/api/text` returns a clear
+error instead of injecting keys.
+
+### Why does Moonlight show "Failed to start Desktop (error 403)"?
+That comes from Apollo on the PC, not from the projector remote: the paired client
+("Project 1GB") lacks the **Launch Apps** permission. Open Apollo's web UI → Clients →
+Project 1GB and enable Launch Apps (other paired devices have `perm` `0x07…`; the projector
+had `0x03000000`). The remote itself works in Moonlight (D-pad/OK navigation, PC list,
+`Select`, and dialog buttons like NO/YES on the Action card).
+
+### Are Netflix, Prime Video, Disney+ and YouTube TV installed?
+Yes — they were already preinstalled in `/oem/bundled_uninstall_back-app/`, so nothing was
+installed again. Netflix starts (dismiss its "new version" prompt with CANCEL, then sign
+in); Prime Video's stub launcher is bypassed and the remote opens its real sign-in screen;
+Disney+ and YouTube TV start normally. All four have shortcuts in the phone remote.
+
+### How do I set my own picture for the home menu?
+Use the **Home background** button on the remote's main menu: the picture becomes the
+remote page's home background immediately (stored on the phone) and is uploaded to the
+projector for the Projectivy wallpaper-provider plugin **"🔌 Projector Remote"**. To show it
+on the Projectivy home screen, select it in Settings → Projectivy settings → Appearance →
+Wallpaper → Launcher wallpaper — note that Projectivy requires **Premium** for custom or
+plugin wallpaper providers; the remote-side background works without Premium.
+
 ### Credits
 Created by **Sento Minh** (2026).
 All third-party apps and tools belong to their respective authors:

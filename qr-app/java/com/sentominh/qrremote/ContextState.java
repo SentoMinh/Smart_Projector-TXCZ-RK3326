@@ -68,18 +68,49 @@ public final class ContextState {
     private static volatile boolean editable = false;
     private static volatile String editableHint = "";
     private static volatile long updatedAt = 0;
+    private static volatile Set<String> imePackages = new HashSet<>();
 
     private ContextState() {
     }
 
     public static void setForeground(String newPkg, CharSequence newCls) {
-        if (newPkg == null || newPkg.isEmpty()) return;
+        if (newPkg == null || newPkg.isEmpty() || isImePackage(newPkg)) return;
         pkg = newPkg;
         cls = newCls == null ? "" : newCls.toString();
     }
 
+    public static String foregroundPkg() {
+        return pkg;
+    }
+
+    public static boolean hasEditable() {
+        return editable;
+    }
+
+    public static String hint() {
+        return editableHint;
+    }
+
+    /** Packages of installed soft keyboards (IME), collected from InputMethodManager. */
+    public static void setImePackages(Set<String> pkgs) {
+        imePackages = pkgs == null ? new HashSet<>() : new HashSet<>(pkgs);
+    }
+
+    public static boolean isImePackage(String p) {
+        if (p == null || p.isEmpty()) return false;
+        if (imePackages.contains(p)) return true;
+        return p.toLowerCase(Locale.ROOT).contains("inputmethod");
+    }
+
+    public static boolean isImeWindow(String p, String clsName) {
+        if (isImePackage(p)) return true;
+        if (clsName == null) return false;
+        return clsName.contains("SoftInputWindow") || clsName.contains("InputMethodService");
+    }
+
     public static String appName(String p) {
         if (p == null) return "";
+        if (isImePackage(p)) return "Keyboard";
         switch (p) {
             case HOME_PKG: return "Projectivy home";
             case "org.smarttube.stable": return "SmartTube";
@@ -109,6 +140,7 @@ public final class ContextState {
 
     public static String profile(String p) {
         if (p == null) return "other";
+        if (isImePackage(p)) return "system";
         switch (p) {
             case HOME_PKG: return "home";
             case "org.smarttube.stable":
@@ -161,26 +193,7 @@ public final class ContextState {
         String hint = "";
         String[] bestDialog = new String[0];
 
-        List<AccessibilityNodeInfo> roots = new ArrayList<>();
-        try {
-            AccessibilityNodeInfo active = svc.getRootInActiveWindow();
-            if (active != null) roots.add(active);
-        } catch (Exception ignored) {
-        }
-        try {
-            List<AccessibilityWindowInfo> wins = svc.getWindows();
-            if (wins != null) {
-                for (AccessibilityWindowInfo w : wins) {
-                    if (w == null) continue;
-                    try {
-                        AccessibilityNodeInfo r = w.getRoot();
-                        if (r != null && !roots.contains(r)) roots.add(r);
-                    } catch (Exception ignored) {
-                    }
-                }
-            }
-        } catch (Exception ignored) {
-        }
+        List<AccessibilityNodeInfo> roots = candidates(svc);
 
         for (AccessibilityNodeInfo root : roots) {
             String rootPkg = str(root.getPackageName());
@@ -277,6 +290,41 @@ public final class ContextState {
         return false;
     }
 
+    /** Click the first clickable node whose view id ends with the given suffix. */
+    public static boolean clickViewId(AccessibilityService svc, String idSuffix) {
+        if (svc == null || idSuffix == null || idSuffix.isEmpty()) return false;
+        for (AccessibilityNodeInfo root : candidateRoots(svc)) {
+            AccessibilityNodeInfo n = findById(root, idSuffix);
+            if (n != null && clickNode(n)) return true;
+        }
+        return false;
+    }
+
+    private static AccessibilityNodeInfo findById(AccessibilityNodeInfo root, String idSuffix) {
+        ArrayDeque<AccessibilityNodeInfo> q = new ArrayDeque<>();
+        q.add(root);
+        int visited = 0;
+        String slashSuffix = "/" + idSuffix;
+        while (!q.isEmpty() && visited < 400) {
+            AccessibilityNodeInfo n = q.poll();
+            if (n == null) continue;
+            visited++;
+            try {
+                String id = n.getViewIdResourceName();
+                if (id != null && (id.equals(idSuffix) || id.endsWith(slashSuffix))) {
+                    return n;
+                }
+                int count = n.getChildCount();
+                for (int i = 0; i < count && visited + q.size() < 450; i++) {
+                    AccessibilityNodeInfo c = n.getChild(i);
+                    if (c != null) q.add(c);
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return null;
+    }
+
     private static boolean clickNode(AccessibilityNodeInfo n) {
         try {
             if (n.isClickable()) return n.performAction(AccessibilityNodeInfo.ACTION_CLICK);
@@ -334,36 +382,36 @@ public final class ContextState {
     /** Set text on the focused editable field (or the first visible editable field). */
     public static boolean setText(AccessibilityService svc, String text) {
         if (svc == null || text == null) return false;
-        AccessibilityNodeInfo root = null;
-        try {
-            root = svc.getRootInActiveWindow();
-        } catch (Exception ignored) {
-        }
-        if (root == null) return false;
-        try {
-            AccessibilityNodeInfo focus = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
-            if (focus != null && focus.isEditable() && setNodeText(focus, text)) return true;
-        } catch (Exception ignored) {
-        }
-        // fallback: first visible editable node in the tree
-        ArrayDeque<AccessibilityNodeInfo> q = new ArrayDeque<>();
-        q.add(root);
-        int visited = 0;
-        while (!q.isEmpty() && visited < 350) {
-            AccessibilityNodeInfo n = q.poll();
-            if (n == null) continue;
-            visited++;
+        List<AccessibilityNodeInfo> roots = candidateRoots(svc);
+        // 1) focused editable node (prefer the real app window, IME windows are skipped)
+        for (AccessibilityNodeInfo root : roots) {
             try {
-                if (n.isEditable() && n.isVisibleToUser()) {
-                    n.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
-                    if (setNodeText(n, text)) return true;
-                }
-                int count = n.getChildCount();
-                for (int i = 0; i < count && visited + q.size() < 400; i++) {
-                    AccessibilityNodeInfo c = n.getChild(i);
-                    if (c != null) q.add(c);
-                }
+                AccessibilityNodeInfo focus = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+                if (focus != null && focus.isEditable() && setNodeText(focus, text)) return true;
             } catch (Exception ignored) {
+            }
+        }
+        // 2) fallback: first visible editable node in the tree
+        for (AccessibilityNodeInfo root : roots) {
+            ArrayDeque<AccessibilityNodeInfo> q = new ArrayDeque<>();
+            q.add(root);
+            int visited = 0;
+            while (!q.isEmpty() && visited < 350) {
+                AccessibilityNodeInfo n = q.poll();
+                if (n == null) continue;
+                visited++;
+                try {
+                    if (n.isEditable() && n.isVisibleToUser()) {
+                        n.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
+                        if (setNodeText(n, text)) return true;
+                    }
+                    int count = n.getChildCount();
+                    for (int i = 0; i < count && visited + q.size() < 400; i++) {
+                        AccessibilityNodeInfo c = n.getChild(i);
+                        if (c != null) q.add(c);
+                    }
+                } catch (Exception ignored) {
+                }
             }
         }
         return false;
@@ -380,10 +428,15 @@ public final class ContextState {
     }
 
     private static List<AccessibilityNodeInfo> candidateRoots(AccessibilityService svc) {
+        return candidates(svc);
+    }
+
+    /** App window roots only: soft-keyboard (IME) windows are excluded. */
+    private static List<AccessibilityNodeInfo> candidates(AccessibilityService svc) {
         List<AccessibilityNodeInfo> roots = new ArrayList<>();
         try {
             AccessibilityNodeInfo active = svc.getRootInActiveWindow();
-            if (active != null) roots.add(active);
+            if (active != null && !isImePackage(str(active.getPackageName()))) roots.add(active);
         } catch (Exception ignored) {
         }
         try {
@@ -392,8 +445,11 @@ public final class ContextState {
                 for (AccessibilityWindowInfo w : wins) {
                     if (w == null) continue;
                     try {
+                        if (w.getType() == AccessibilityWindowInfo.TYPE_INPUT_METHOD) continue;
                         AccessibilityNodeInfo r = w.getRoot();
-                        if (r != null && !roots.contains(r)) roots.add(r);
+                        if (r != null && !isImePackage(str(r.getPackageName())) && !roots.contains(r)) {
+                            roots.add(r);
+                        }
                     } catch (Exception ignored) {
                     }
                 }

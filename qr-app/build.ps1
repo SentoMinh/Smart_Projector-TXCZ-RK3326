@@ -37,6 +37,13 @@ New-Item -ItemType Directory -Force -Path out\dex | Out-Null
 & "$BuildTools\aapt2.exe" link -o out\base.apk -I $AndroidJar --manifest AndroidManifest.xml -A assets -R out\res.zip --java out\gen --auto-add-overlay
 
 $src = @(Get-ChildItem java,out\gen -Recurse -Filter *.java | ForEach-Object { $_.FullName })
+New-Item -ItemType Directory -Force -Path out\aidlgen | Out-Null
+$aidlFiles = @(Get-ChildItem aidl -Recurse -Filter *.aidl | ForEach-Object { $_.FullName })
+foreach ($a in $aidlFiles) {
+  & "$BuildTools\aidl.exe" -I aidl -o out\aidlgen $a
+  if ($LASTEXITCODE -ne 0) { throw "aidl failed: $a (build-tools must contain aidl.exe)" }
+}
+$src += @(Get-ChildItem out\aidlgen -Recurse -Filter *.java | ForEach-Object { $_.FullName })
 & javac -encoding UTF-8 --release 8 -cp "$AndroidJar;$zxing" -d out\classes @src
 if ($LASTEXITCODE -ne 0) { throw "javac failed" }
 & jar cf out\classes.jar -C out\classes .

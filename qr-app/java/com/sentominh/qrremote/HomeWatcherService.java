@@ -14,6 +14,8 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
+import android.view.inputmethod.InputMethodInfo;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.TextView;
@@ -24,7 +26,9 @@ import com.google.zxing.common.BitMatrix;
 import com.google.zxing.qrcode.QRCodeWriter;
 
 import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Accessibility service:
@@ -77,8 +81,20 @@ public class HomeWatcherService extends AccessibilityService {
             netMonitor = new NetMonitor(this, this::refreshOverlay);
             netMonitor.start();
         }
+        try {
+            InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+            if (imm != null) {
+                Set<String> imes = new HashSet<>();
+                for (InputMethodInfo info : imm.getInputMethodList()) {
+                    if (info != null && info.getPackageName() != null) imes.add(info.getPackageName());
+                }
+                ContextState.setImePackages(imes);
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "could not list input methods", t);
+        }
         String lastPkg = prefs.getString(KEY_LAST, "");
-        if (!lastPkg.isEmpty() && !lastPkg.equals(getPackageName())) {
+        if (!lastPkg.isEmpty() && !lastPkg.equals(getPackageName()) && !ContextState.isImeWindow(lastPkg, "")) {
             ContextState.setForeground(lastPkg, "");
         }
         if (HOME_PKG.equals(lastPkg)) {
@@ -101,9 +117,14 @@ public class HomeWatcherService extends AccessibilityService {
         String p = pkgCs == null ? "" : pkgCs.toString();
 
         if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            String cls = event.getClassName() == null ? "" : event.getClassName().toString();
+            // Soft keyboards (IME) open/close on top of apps: never treat them as the foreground app.
+            if (ContextState.isImeWindow(p, cls)) {
+                scheduleScan();
+                return;
+            }
             // ignore our own windows for both QR and foreground context
             if (!p.isEmpty() && !p.equals(getPackageName())) {
-                String cls = event.getClassName() == null ? "" : event.getClassName().toString();
                 if (!p.equals("com.android.systemui")) {
                     ContextState.setForeground(p, cls);
                 }

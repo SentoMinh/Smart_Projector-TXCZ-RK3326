@@ -9,6 +9,11 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="tv.projectivy.plugin.permission.SEND_WALLPAPER_UPDATE" />
+
+    <queries>
+        <package android:name="com.spocky.projengmenu" />
+    </queries>
 
     <application
         android:allowBackup="false"
@@ -39,6 +44,27 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+
+        <!-- Projectivy Launcher wallpaper provider plugin: uploaded home picture -->
+        <service
+            android:name=".WallpaperPluginService"
+            android:exported="true"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="tv.projectivy.plugin.WALLPAPER_PROVIDER" />
+            </intent-filter>
+            <meta-data android:name="apiVersion" android:value="1" />
+            <meta-data android:name="uuid" android:value="8f2c5a1e-6b4d-4c3a-9e7f-2d1b8a6c4e90" />
+            <meta-data android:name="name" android:value="@string/app_name" />
+            <meta-data android:name="settingsActivity" android:value=".MainActivity" />
+            <meta-data android:name="itemsCacheDurationMillis" android:value="60000" />
+            <meta-data android:name="updateMode" android:value="1" />
+        </service>
+
+        <provider
+            android:name=".WallpaperContentProvider"
+            android:authorities="com.sentominh.qrremote.wallpaper"
+            android:exported="true" />
 
         <service
             android:name=".HomeWatcherService"

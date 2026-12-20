@@ -201,6 +201,12 @@ adb shell setprop persist.sys.timezone Asia/Ho_Chi_Minh
 - 在投影仪上输入文字、在 Chrome 中打开链接
 - **实时自适应界面：** 手机页面每 1.2 秒轮询 `/api/context` — 打开媒体应用（SmartTube、YouTube TV、Netflix、Disney+、Prime、VLC、Moonlight）时隐藏应用网格并将搜索/输入框移到顶部，检测到可编辑输入框（如 SmartTube 搜索）时高亮显示 "Search / type in <app>" 并用 `ACTION_SET_TEXT` 直接写入（支持中文/Unicode）；出现对话框（Allow/Deny、OK/Cancel、关机确认等）时在上方显示 **"Action on projector"** 卡片，点击即通过 `POST /api/click` 直接点击对应按钮；标题下方的状态条显示当前前台应用与模式。
 
+**SmartTube 与 Moonlight（已在设备上测试）：**
+- **SmartTube 的 Send 现在会真正搜索：** 输入时 SmartTube 只更新联想词，视频搜索由放大镜按钮发起。手机发送文本时会在需要时自动打开 SmartTube 搜索（主页/播放器均可），写入文字并点击搜索按钮 — 即使电视键盘打开也能显示结果。**SmartTube hub** 卡片提供 "Open search" / "Type to search"。
+- **Moonlight hub：** 用 **Select**（OK）和 **PC list / Back** 取代无用的文本框；Moonlight 的 "NO / YES" 等对话框会显示为 "Action on projector" 大按钮。软键盘（IME）不再覆盖检测到的应用。（若串流提示 "Failed to start Desktop (403)"，请在 Apollo 网页 → Clients 中为已配对客户端勾选 **Launch Apps** 权限。）
+- **Home background：** 主菜单的 **Home background** 按钮可选择图片，立即作为手机遥控主页背景，并上传到投影仪（`POST /api/wallpaper`），通过 Projectivy 壁纸插件 **"🔌 Projector Remote"** 使用（设置 → Projectivy settings → Appearance → Wallpaper → Launcher wallpaper）。选择自定义/插件壁纸属于 **Projectivy Premium** 功能；没有 Premium 时手机端背景仍可使用。
+- **预装应用：** Netflix、Prime Video、Disney+、YouTube TV 已预装在设备上 — 未重复安装。Netflix 可运行（在新版本提示中选择 CANCEL → 登录），Prime Video 现在打开真正的登录页而不是 stub claim 页面，Disney+ 与 YouTube TV 正常启动。
+
 **搬到别处 / 更换 Wi-Fi？** 无需重新配置。应用会自动感知新网络：二维码浮层自动重绘为投影仪的新 IP（断网时显示 "No Wi-Fi" 提示卡片），常驻通知同步更新，HTTP 服务器继续监听所有网卡。只需手机和投影仪在同一个局域网/热点下 — **不需要互联网连接**。在投影仪上连接新 Wi-Fi（设置 → 网络）后，用手机重新扫描二维码即可。若访客 Wi-Fi 开启了 AP 隔离（禁止设备间互访），任何遥控方式都无法连接。
 
 二维码仅在 Projectivy 主屏幕显示，不拦截触摸，按当前 IP 动态生成，重启后自动恢复（AccessibilityService + `SYSTEM_ALERT_WINDOW` + 前台服务）。按键通过 `app_process`（shell 权限）辅助进程调用 `InputManager.injectInputEvent` 注入，Home/Back/Power 与真实遥控一致。**电脑可以关机。** 使用 `setup.bat` 或 `adb install -r qr-app/PhoneRemoteQR.apk` 安装。完整说明见 [`remote/README.md`](remote/README.md)。

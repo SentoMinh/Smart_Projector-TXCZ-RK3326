@@ -407,6 +407,70 @@
     .dialog-actions button:active { background: #5b4327; }
     .dialog-actions button:only-child { grid-column: 1 / -1; }
 
+    .hub-card {
+      margin: 0 0 14px;
+      padding: 12px 13px 13px;
+      border: 1px solid #94dece47;
+      border-radius: 19px;
+      background: linear-gradient(155deg, #1b302e, #1a2221 78%);
+      box-shadow: inset 0 1px #ffffff0c, 0 12px 28px #00000036;
+    }
+    .hub-head { display: flex; align-items: center; gap: 8px; margin: 0 1px 10px; }
+    .hub-dot {
+      width: 8px;
+      height: 8px;
+      flex: none;
+      border-radius: 50%;
+      background: var(--teal);
+      box-shadow: 0 0 0 3px #94dece26;
+    }
+    .hub-card h2 { margin: 0; color: #d9f3ee; font-size: .875rem; }
+    .hub-sub { margin-left: auto; color: var(--muted); font-size: .6875rem; font-weight: 550; text-align: right; line-height: 1.25; }
+    .hub-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .hub-actions button {
+      min-height: 50px;
+      padding: 8px 10px;
+      color: #e2f6f1;
+      background: linear-gradient(150deg, #25403d, #1d2928);
+      border-color: #94dece3d;
+      font-size: .875rem;
+    }
+    .hub-actions button:active { background: #2d4c48; }
+    .hub-actions button:only-child { grid-column: 1 / -1; }
+    .hub-actions .icon { width: 19px; height: 19px; color: var(--teal); }
+
+    .home-bg-btn {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 11px;
+      width: 100%;
+      min-height: 58px;
+      margin-top: 9px;
+      padding: 9px 13px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: linear-gradient(150deg, #1d2d2b, #182120);
+      color: var(--ink);
+      text-align: left;
+    }
+    .home-bg-btn .icon { width: 23px; height: 23px; flex: none; color: var(--teal); }
+    .home-bg-btn span { display: flex; flex-direction: column; gap: 1px; font-size: .875rem; font-weight: 700; }
+    .home-bg-btn small { color: var(--muted); font-size: .6875rem; font-weight: 500; }
+    .home-bg-btn:active { background: #263b39; }
+    .home-bg-btn[data-busy="true"] { opacity: .6; }
+
+    body.has-home-bg[data-profile="home"] {
+      background-color: var(--base);
+      background-image:
+        linear-gradient(180deg, #0b12129e 0%, #0b1212c7 42%, #0a1111eb 100%),
+        var(--home-bg);
+      background-position: center, center;
+      background-size: cover, cover;
+      background-repeat: no-repeat, no-repeat;
+      background-attachment: fixed, fixed;
+    }
+
     .send-panel { transition: border-color 180ms, box-shadow 180ms; }
     .send-panel.context-search {
       border-color: #f0bf8566;
@@ -415,15 +479,31 @@
     .send-panel.context-search label { color: var(--amber); }
     .send-panel.context-search form[data-send="text"] input { border-color: #f0bf855c; }
 
-    body[data-profile="media"] .send-panel { order: 1; margin-bottom: 14px; border-color: #94dece45; }
-    body[data-profile="media"] .remote { order: 2; }
     body[data-profile="media"] .apps { display: none; }
+    body[data-profile="media"] .remote { order: 3; }
+    body[data-profile="media"] .hub-card { order: 1; }
+    body[data-profile="media"] .send-panel { order: 2; margin-bottom: 14px; border-color: #94dece45; }
     body[data-profile="media"] .send-panel form[data-send="url"] { display: none; }
     body[data-profile="media"] .send-panel.context-search label { color: var(--teal); }
     body[data-profile="media"] .send-panel.context-search {
       border-color: #94dece73;
       box-shadow: 0 0 0 1px #94dece30, 0 12px 30px #00000030;
     }
+    /* Netflix / Prime / Disney+ etc.: hide the text box until a real field exists. */
+    body[data-profile="media"][data-editable="false"]:not([data-pkg="org.smarttube.stable"]) .send-panel { display: none; }
+    /* Moonlight has no text entry: the hub card replaces the text panel. */
+    body[data-pkg="com.limelight"] .send-panel { display: none; }
+    /* SmartTube: search works from any screen (backend opens search automatically). */
+    body[data-pkg="org.smarttube.stable"] .send-panel {
+      display: block;
+      order: 2;
+      margin-bottom: 14px;
+      border-color: #f0bf8566;
+      box-shadow: 0 0 0 1px #f0bf852e, 0 12px 30px #00000030;
+    }
+    body[data-pkg="org.smarttube.stable"] .send-panel label { color: var(--amber); }
+    body[data-pkg="org.smarttube.stable"] .send-panel form[data-send="text"] input { border-color: #f0bf8566; }
+    body[data-pkg="org.smarttube.stable"] .send-panel form[data-send="url"] { display: none; }
     body[data-profile="browser"] .send-panel form[data-send="url"] input { border-color: #94dece5c; }
     body[data-profile="browser"] .send-panel form[data-send="url"] label { color: var(--teal); }
 
@@ -479,6 +559,10 @@
     <symbol id="i-aurora" viewBox="0 0 24 24"><path d="M5 8h14l1.5 12h-17zM9 10V6a3 3 0 0 1 6 0v4m-6 6h6"/></symbol>
     <symbol id="i-chrome" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="M12 8.5h8.3M9 13.8l-4.1-7m10.2 7-4 7.1"/></symbol>
     <symbol id="i-settings" viewBox="0 0 24 24"><path d="m10 3-.8 2.4-2 .9-2.3-.9L3 8.7l1.8 1.8v3L3 15.3l1.9 3.3 2.3-.9 2 .9.8 2.4h4l.8-2.4 2-.9 2.3.9 1.9-3.3-1.8-1.8v-3L21 8.7l-1.9-3.3-2.3.9-2-.9L14 3z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="m15.2 15.2 5.3 5.3"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="3"/><circle cx="8.3" cy="9.3" r="1.5"/><path d="m4 17 5-4.3 3.5 2.9 3-2.5L20 17"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7"/></symbol>
+    <symbol id="i-pclist" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8m-4-4v4"/></symbol>
   </svg>
 
   <div class="shell">
@@ -503,6 +587,15 @@
     </section>
 
     <main>
+      <section class="hub-card" id="hub-card" aria-labelledby="hub-title" hidden>
+        <div class="hub-head">
+          <span class="hub-dot" aria-hidden="true"></span>
+          <h2 id="hub-title">App hub</h2>
+          <span class="hub-sub" id="hub-sub"></span>
+        </div>
+        <div class="hub-actions" id="hub-actions"></div>
+      </section>
+
       <section class="remote" aria-label="Remote controls">
         <div class="top" role="group" aria-label="System controls">
           <button type="button" class="power" data-key="POWER" data-hold="power" aria-label="Power" aria-describedby="power-hint">
@@ -556,6 +649,11 @@
           <button type="button" data-app="chrome"><svg class="icon" aria-hidden="true"><use href="#i-chrome"/></svg>Chrome</button>
           <button type="button" data-app="settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg>Settings</button>
         </div>
+        <button type="button" class="home-bg-btn" id="home-bg-btn">
+          <svg class="icon" aria-hidden="true"><use href="#i-image"/></svg>
+          <span><strong>Home background</strong><small>Upload a picture for your home menu</small></span>
+        </button>
+        <input type="file" id="home-bg-file" accept="image/*" hidden>
       </section>
 
       <section class="send-panel" aria-label="Send to projector">
@@ -748,7 +846,11 @@
           }
 
           button.disabled = true;
-          const success = await send(field, { [field]: original }, field === 'text' ? 'Text sent' : 'Opening link');
+          const isSmartTube = document.body.dataset.pkg === 'org.smarttube.stable';
+          const feedback = field === 'text'
+            ? (isSmartTube ? 'Searching SmartTube' : 'Text sent')
+            : 'Opening link';
+          const success = await send(field, { [field]: original }, feedback);
           button.disabled = false;
           if (success && input.value === original) input.value = '';
         });
@@ -766,10 +868,63 @@
       const textForm = document.querySelector('form[data-send="text"]');
       const textLabel = textForm.querySelector('label');
       const textInput = textForm.querySelector('input');
+      const hubCard = document.getElementById('hub-card');
+      const hubTitle = document.getElementById('hub-title');
+      const hubSub = document.getElementById('hub-sub');
+      const hubActions = document.getElementById('hub-actions');
       const PROFILE_TAG = { home: 'Home', media: 'Search mode', browser: 'Browser', settings: 'Settings', system: 'System', other: 'App' };
+      const HUB = {
+        'org.smarttube.stable': {
+          title: 'SmartTube hub',
+          sub: 'Search from any screen',
+          actions: [
+            { label: 'Open search', icon: 'i-search', run: () => send('key', { key: 'SEARCH' }, 'SmartTube search') },
+            { label: 'Type to search', icon: 'i-search', run: () => {
+              textInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              textInput.focus();
+              if (textInput.select) textInput.select();
+            } }
+          ]
+        },
+        'com.limelight': {
+          title: 'Moonlight hub',
+          sub: 'D-pad + OK control the stream',
+          actions: [
+            { label: 'Select', icon: 'i-check', run: () => send('key', { key: 'OK' }, 'OK') },
+            { label: 'PC list / Back', icon: 'i-pclist', run: () => send('key', { key: 'BACK' }, 'Back') }
+          ]
+        }
+      };
       let lastDialogKey = '';
       let lastProfile = '';
       let lastEditable = null;
+      let lastPkg = null;
+
+      function renderHub(pkg) {
+        hubActions.replaceChildren();
+        const hub = HUB[pkg];
+        if (!hub) {
+          hubCard.hidden = true;
+          return;
+        }
+        hubTitle.textContent = hub.title;
+        hubSub.textContent = hub.sub;
+        for (const action of hub.actions) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          icon.setAttribute('class', 'icon');
+          icon.setAttribute('aria-hidden', 'true');
+          const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+          use.setAttribute('href', '#' + action.icon);
+          icon.appendChild(use);
+          b.appendChild(icon);
+          b.appendChild(document.createTextNode(action.label));
+          b.addEventListener('click', action.run);
+          hubActions.appendChild(b);
+        }
+        hubCard.hidden = false;
+      }
 
       function renderDialog(labels) {
         const key = JSON.stringify(labels);
@@ -805,27 +960,122 @@
         if (!data || data.ok !== true) return;
         const profile = data.profile || 'other';
         const app = data.app || 'Unknown';
+        const pkg = data.pkg || '';
         const editable = !!data.editable;
+        const smarttube = pkg === 'org.smarttube.stable';
         document.body.dataset.profile = profile;
+        document.body.dataset.pkg = pkg;
+        document.body.dataset.editable = String(editable);
         if (ctxApp.textContent !== app) ctxApp.textContent = app;
-        const note = editable ? ' · text field ready' : '';
+        const note = editable ? ' · text field ready' : (smarttube ? ' · search ready' : '');
         if (ctxNote.textContent !== note) ctxNote.textContent = note;
-        ctxBar.dataset.editable = String(editable);
+        ctxBar.dataset.editable = String(editable || smarttube);
         const tag = PROFILE_TAG[profile] || 'App';
         if (ctxTag.textContent !== tag) ctxTag.textContent = tag;
-        if (profile !== lastProfile || editable !== lastEditable) {
+        if (profile !== lastProfile || editable !== lastEditable || pkg !== lastPkg) {
+          const pkgChanged = pkg !== lastPkg;
           lastProfile = profile;
           lastEditable = editable;
-          sendPanel.classList.toggle('context-search', editable);
-          textLabel.textContent = profile === 'media' && editable
-            ? 'Search / type in ' + app
-            : 'Type text';
-          textInput.placeholder = editable
-            ? 'Type into the field on the projector…'
-            : 'Search or type on TV';
+          lastPkg = pkg;
+          sendPanel.classList.toggle('context-search', editable || smarttube);
+          if (smarttube) {
+            textLabel.textContent = 'Search / type in SmartTube';
+            textInput.placeholder = 'Search YouTube on SmartTube…';
+          } else {
+            textLabel.textContent = profile === 'media' && editable
+              ? 'Search / type in ' + app
+              : 'Type text';
+            textInput.placeholder = editable
+              ? 'Type into the field on the projector…'
+              : 'Search or type on TV';
+          }
+          if (pkgChanged) renderHub(pkg);
         }
         renderDialog(Array.isArray(data.dialog) ? data.dialog : []);
       }
+
+      // ---------- home menu background: remote UI + projector wallpaper plugin ----------
+      const HOME_BG_KEY = 'projremote.homeBackground';
+      const bgBtn = document.getElementById('home-bg-btn');
+      const bgFile = document.getElementById('home-bg-file');
+
+      function applyHomeBg(dataUrl) {
+        const on = typeof dataUrl === 'string' && dataUrl.length > 32;
+        if (on) document.documentElement.style.setProperty('--home-bg', 'url("' + dataUrl + '")');
+        else document.documentElement.style.removeProperty('--home-bg');
+        document.body.classList.toggle('has-home-bg', on);
+      }
+      try {
+        const saved = localStorage.getItem(HOME_BG_KEY);
+        if (saved) applyHomeBg(saved);
+      } catch { /* storage unavailable */ }
+
+      async function shrinkImage(file, maxDim) {
+        let source;
+        try {
+          source = await createImageBitmap(file);
+        } catch {
+          source = await new Promise((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => resolve(img);
+            img.onerror = reject;
+            img.src = URL.createObjectURL(file);
+          });
+        }
+        const w = source.width || source.naturalWidth;
+        const h = source.height || source.naturalHeight;
+        const scale = Math.min(1, maxDim / Math.max(w, h));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(w * scale));
+        canvas.height = Math.max(1, Math.round(h * scale));
+        canvas.getContext('2d').drawImage(source, 0, 0, canvas.width, canvas.height);
+        if (typeof source.close === 'function') {
+          try { source.close(); } catch { /* ignore */ }
+        }
+        return canvas.toDataURL('image/jpeg', 0.84);
+      }
+
+      bgBtn.addEventListener('click', () => bgFile.click());
+      bgFile.addEventListener('change', async () => {
+        const file = bgFile.files && bgFile.files[0];
+        if (!file) return;
+        if (!file.type.startsWith('image/')) {
+          showToast('Choose an image file', true);
+          bgFile.value = '';
+          return;
+        }
+        if (file.size > 15 * 1024 * 1024) {
+          showToast('Image is larger than 15 MB', true);
+          bgFile.value = '';
+          return;
+        }
+        bgBtn.disabled = true;
+        bgBtn.dataset.busy = 'true';
+        try {
+          const dataUrl = await shrinkImage(file, 1600);
+          applyHomeBg(dataUrl);
+          try { localStorage.setItem(HOME_BG_KEY, dataUrl); } catch { /* preview only */ }
+        } catch { /* preview failed, still upload to the projector */ }
+        let projectorNote = '';
+        try {
+          const res = await fetch('/api/wallpaper', {
+            method: 'POST',
+            headers: { 'Content-Type': file.type || 'application/octet-stream' },
+            body: file
+          });
+          const data = await res.json();
+          if (!data || data.ok !== true) {
+            projectorNote = ' (projector: ' + ((data && data.out) || 'upload failed') + ')';
+          }
+        } catch {
+          projectorNote = ' (projector unreachable)';
+        }
+        bgBtn.disabled = false;
+        bgBtn.dataset.busy = 'false';
+        bgFile.value = '';
+        const applied = document.body.classList.contains('has-home-bg');
+        showToast((applied ? 'Home background updated' : 'Background could not be saved') + projectorNote, projectorNote !== '');
+      });
 
       pollContext();
       setInterval(() => { if (!document.hidden) pollContext(); }, 1200);

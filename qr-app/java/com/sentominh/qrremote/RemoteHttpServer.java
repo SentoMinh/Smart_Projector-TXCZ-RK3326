@@ -37,9 +37,14 @@ public class RemoteHttpServer extends Thread {
     private volatile byte[] indexHtml;
 
     private static final Map<String, String> APPS = new LinkedHashMap<>();
+    private static final Map<String, String> LAUNCH_COMPONENTS = new HashMap<>();
     private static final Map<String, Integer> FALLBACK_KEYS = new HashMap<>();
 
     static {
+        // Bundled apps whose LAUNCHER activity is only a stub / web redirect.
+        LAUNCH_COMPONENTS.put("com.amazon.avod.thirdpartyclient",
+                "com.amazon.avod.client.activity.HomeScreenActivity");
+
         APPS.put("projectivy", "com.spocky.projengmenu");
         APPS.put("smarttube", "org.smarttube.stable");
         APPS.put("youtubetv", "com.google.android.youtube.tv");
@@ -124,6 +129,13 @@ public class RemoteHttpServer extends Thread {
             }
             Map<String, String> params = new HashMap<>();
             parseForm(query, params);
+            // Raw image upload (phone -> projector home background). Kept outside the small
+            // text-body parser below because phone photos can be several megabytes.
+            if (method.equals("POST") && path.equals("/api/wallpaper")) {
+                String json = handleWallpaper(in, headers);
+                respond(out, 200, "application/json; charset=utf-8", json.getBytes(StandardCharsets.UTF_8));
+                return;
+            }
             String cl = headers.get("content-length");
             if (cl != null) {
                 int n = 0;
@@ -152,6 +164,8 @@ public class RemoteHttpServer extends Thread {
                     respond(out, 200, "application/json; charset=utf-8", appsJson().getBytes(StandardCharsets.UTF_8));
                 } else if (path.equals("/api/context")) {
                     respond(out, 200, "application/json; charset=utf-8", ContextState.snapshotJson().getBytes(StandardCharsets.UTF_8));
+                } else if (path.equals("/api/wallpaper")) {
+                    respond(out, 200, "application/json; charset=utf-8", WallpaperStore.statusJson(ctx).getBytes(StandardCharsets.UTF_8));
                 } else {
                     respond(out, 404, "application/json; charset=utf-8", "{\"error\":\"not found\"}".getBytes(StandardCharsets.UTF_8));
                 }
@@ -188,15 +202,40 @@ public class RemoteHttpServer extends Thread {
         }
     }
 
+    private String handleWallpaper(BufferedInputStream in, Map<String, String> headers) {
+        String cl = headers.get("content-length");
+        int n = 0;
+        try {
+            n = Integer.parseInt(cl == null ? "" : cl.trim());
+        } catch (Exception ignored) {
+        }
+        if (n <= 0) return "{\"ok\":false,\"out\":\"empty image upload\"}";
+        if (n > WallpaperStore.MAX_UPLOAD_BYTES) {
+            return "{\"ok\":false,\"out\":\"image too large (max 15 MB)\"}";
+        }
+        try {
+            byte[] body = readN(in, n);
+            if (body == null || body.length < n) return "{\"ok\":false,\"out\":\"upload interrupted\"}";
+            return WallpaperStore.save(ctx, body);
+        } catch (Throwable t) {
+            return "{\"ok\":false,\"out\":\"image upload failed\"}";
+        }
+    }
+
     private String handleKey(Map<String, String> params) {
         String key = params.get("key");
         if (key == null) return result(false, "missing key");
         boolean lng = "1".equals(params.get("long")) || "true".equals(params.get("long"));
-        Integer code = KeyInjector.androidKey(key);
-        if (code == null) return result(false, "unknown key " + key);
-        String how = KeyInjector.sendKey(ctx, code, lng);
+        String how = injectKey(key, lng);
         if (how != null) return result(true, how);
         return result(false, "key injection failed");
+    }
+
+    /** Inject a named key through the KeyInjector daemon. Returns how it was sent or null. */
+    private String injectKey(String key, boolean lng) {
+        Integer code = KeyInjector.androidKey(key);
+        if (code == null) return null;
+        return KeyInjector.sendKey(ctx, code, lng);
     }
 
     private String handleApp(Map<String, String> params) {
@@ -208,13 +247,21 @@ public class RemoteHttpServer extends Thread {
         if (pkgBox[0] == null) return result(false, "unknown app");
         try {
             PackageManager pm = ctx.getPackageManager();
-            Intent li = pm.getLaunchIntentForPackage(pkgBox[0]);
+            Intent li = null;
+            // Some bundled apps have a stub LAUNCHER activity and a real main screen:
+            // Prime Video's .LauncherActivity only opens a claim web page, while
+            // HomeScreenActivity starts the real Amazon sign-in / Prime Video UI.
+            String component = LAUNCH_COMPONENTS.get(pkgBox[0]);
+            if (component != null) {
+                li = new Intent().setClassName(pkgBox[0], component);
+            }
+            if (li == null) li = pm.getLaunchIntentForPackage(pkgBox[0]);
             if (li == null) li = pm.getLeanbackLaunchIntentForPackage(pkgBox[0]);
             if (li != null) {
                 li.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
                 ctx.startActivity(li);
                 okBox[0] = true;
-                outBox[0] = "startActivity";
+                outBox[0] = component != null ? "startActivity(component)" : "startActivity";
             }
         } catch (Exception e) {
             outBox[0] = String.valueOf(e.getMessage());
@@ -243,17 +290,58 @@ public class RemoteHttpServer extends Thread {
         text = text.trim();
         if (text.isEmpty()) return result(false, "empty text");
         if (text.length() > 200) text = text.substring(0, 200);
-        // 1) direct accessibility ACTION_SET_TEXT - fast, supports unicode, no keyboard needed
         HomeWatcherService svc = HomeWatcherService.getInstance();
+        String fg = ContextState.foregroundPkg();
+        boolean smarttube = "org.smarttube.stable".equals(fg);
+        // SmartTube searches as you type, but only on its Search screen. If the user sends
+        // text from the SmartTube home/player, open search (SEARCH key) first, wait for the
+        // editable field to appear, then set the text directly with accessibility.
+        if (smarttube && !ContextState.hasEditable()) {
+            if (injectKey("SEARCH", false) == null) {
+                return result(false, "Could not open SmartTube search");
+            }
+            long deadline = System.currentTimeMillis() + 2500;
+            while (System.currentTimeMillis() < deadline) {
+                if (ContextState.hasEditable() && "org.smarttube.stable".equals(ContextState.foregroundPkg())) break;
+                try {
+                    Thread.sleep(80);
+                } catch (InterruptedException ignored) {
+                }
+            }
+            if (!ContextState.hasEditable()) return result(false, "SmartTube search did not open");
+        }
+        // 1) direct accessibility ACTION_SET_TEXT - fast, supports unicode, no keyboard needed
         if (svc != null && ContextState.setText(svc, text)) {
+            if (smarttube) {
+                // SmartTube only shows autocomplete tags as you type; the real search starts when
+                // the search button (magnifier orb) is pressed. Tap it via accessibility so Send
+                // always lands on search results instead of leaving the keyboard/suggestions open.
+                boolean submitted = false;
+                long deadline = System.currentTimeMillis() + 1400;
+                while (System.currentTimeMillis() < deadline) {
+                    if (ContextState.clickViewId(svc, "lb_search_bar_search_orb")) {
+                        submitted = true;
+                        break;
+                    }
+                    try {
+                        Thread.sleep(100);
+                    } catch (InterruptedException ignored) {
+                    }
+                }
+                return result(true, submitted ? "a11y+search" : "a11y");
+            }
             return result(true, "a11y");
         }
-        // 2) fallback: adb shell input text (ASCII letters/digits + simple punctuation)
-        String safe = text.replaceAll("[^A-Za-z0-9 .,_:/@#?&=+\\-]", "");
-        if (safe.isEmpty()) return result(false, "field not editable and text has unsupported characters");
-        String payload = safe.replace(" ", "%s");
-        String out = LocalAdb.exec("input text " + payload);
-        return result(out != null, out != null ? "adb" : "adb failed");
+        // 2) only when a real editable field exists: adb input text fallback (keyboard/focused field).
+        // Never inject blind text into an app with no focused field (it would trigger random TV shortcuts).
+        if (ContextState.hasEditable()) {
+            String safe = text.replaceAll("[^A-Za-z0-9 .,_:/@#?&=+\\-]", "");
+            if (safe.isEmpty()) return result(false, "text field rejected text and it has unsupported characters");
+            String payload = safe.replace(" ", "%s");
+            String out = LocalAdb.exec("input text " + payload);
+            return result(out != null, out != null ? "adb" : "adb failed");
+        }
+        return result(false, "No text field on TV - open a search or input field first");
     }
 
     private String handleClick(Map<String, String> params) {

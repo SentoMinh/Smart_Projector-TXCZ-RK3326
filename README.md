@@ -246,6 +246,33 @@ real time to what is on the projector screen:
   `Search mode`, `Browser`, `Settings`, `System`, `App`) and an amber dot when a text field
   is ready.
 
+**SmartTube & Moonlight hub (tested on the unit):**
+- **SmartTube Send really searches now.** SmartTube only shows autocomplete tags while you
+  type; the video search starts from its magnifier button. Sending text from the phone now
+  opens SmartTube search when needed (from home or player), sets the text with
+  accessibility and taps the search button — results appear even with the TV keyboard open.
+  A **SmartTube hub** card adds "Open search" / "Type to search".
+- **Moonlight hub:** the text box is replaced by **Select** (OK) and **PC list / Back**
+  buttons; Moonlight's prompts (`NO / YES`) appear as big buttons in "Action on projector".
+  Soft keyboards (IME) no longer replace the detected app. If streaming stops with
+  "Failed to start Desktop (403)", grant **Launch Apps** to the paired client in Apollo's
+  web UI → Clients.
+- Sending text in an app without a text field is rejected with a message instead of
+  injecting random keys.
+
+**Home background from the phone:** the **Home background** button on the main menu lets
+you pick a picture. It becomes the remote page's main-menu background immediately and is
+uploaded to the projector (`POST /api/wallpaper`) for Projectivy Launcher through its
+wallpaper-provider plugin (**"🔌 Projector Remote"** in Settings → Projectivy settings →
+Appearance → Wallpaper → Launcher wallpaper). Choosing custom/plugin wallpaper providers
+is a **Projectivy Premium** feature; without Premium the remote background still works and
+the picture stays ready on the projector.
+
+**Bundled streaming apps:** Netflix, Prime Video, Disney+ and YouTube TV were already
+preinstalled on the unit — nothing was duplicated. Netflix runs (CANCEL its "new version"
+prompt → sign-in), Prime Video now opens its real sign-in screen instead of the stub claim
+page, Disney+ and YouTube TV start normally.
+
 **Moved to another location / different Wi-Fi?** Nothing to reconfigure. The app
 re-detects the network automatically: the QR overlay re-renders with the new projector IP
 (or shows a "No Wi-Fi" card while offline), the persistent notification updates, and the

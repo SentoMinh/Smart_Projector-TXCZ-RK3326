@@ -126,7 +126,7 @@ tree into `ContextState`, exposed as `GET /api/context`. Measured on the unit:
   work); SurfaceView/canvas-drawn screens (Moonlight stream, some players) expose no nodes —
   those still get app/profile detection but no per-button context.
 
-## Network change / new location (final APK, 283,164 bytes)
+## Network change / new location (APK at that stage, 283,164 bytes)
 
 - `NetInfo` no longer returns the first interface it finds and never falls back to
   `127.0.0.1`: it scores the live `ConnectivityManager` link properties (Wi-Fi/Ethernet
@@ -146,6 +146,53 @@ tree into `ContextState`, exposed as `GET /api/context`. Measured on the unit:
     build script (283,164 bytes, same signing key).
 - This router handed out the same IP again; a new DHCP address goes through the same
   callback and URL comparison, so the QR is re-rendered with the new address.
+
+## SmartTube search, Moonlight hub, streaming apps, home background
+
+- **SmartTube Send fix:** `/api/text {"text":"cats"}` while SmartTube was on `BrowseActivity`
+  returned `{"ok":true,"out":"a11y+search"}`, opened `SearchTagsActivity` and showed
+  "Search results for cats". With the TV IME open (`mInputShown=true`, phone context stayed
+  `pkg=org.smarttube.stable`, not `com.android.inputmethod.latin`), `/api/text "rocket"`
+  also returned `a11y+search` and showed "Search results for rocket"; sending "lofi" from
+  the results screen showed "Search results for lofi". SmartTube only updated autocomplete
+  tags from `ACTION_SET_TEXT` while the IME was composing, so the server now clicks
+  `lb_search_bar_search_orb` via view id (needs `flagReportViewIds`; reboot after install).
+- **Beware blind `input text`:** before this build, sending text without an editable field
+  ran `adb shell input text`; on SmartTube's Browse screen the OEM TV app intercepted those
+  key events and opened its Bluetooth pairing dialog. Now `/api/text` returns
+  `No text field on TV - open a search or input field first` unless a field exists.
+- **Playwright against the live projector (real UI, `tools/test_real_smarttube.py`):**
+  hub visible ("SmartTube hub": Open search / Type to search), Send cleared the input,
+  D-pad OK opened the IME while the phone bar stayed "SmartTube"; Send with IME open
+  produced results for the new query; 0 JS errors.
+- **Playwright mock UI test (`tools/test_hub_ui.py`):** SmartTube hub/order hub < send <
+  remote; Moonlight hub shows Select / PC list / Back and hides the text panel; `NO`/`YES`
+  dialog card → `POST /api/click {"label":"NO"}`; Home background button uploads PNG
+  (159,454 bytes, `image/png`) and applies/persists the background; Netflix hides the text
+  panel but shows `CANCEL`/`OK`; Prime Video with an editable field shows the text panel;
+  0 JS errors.
+- **Moonlight:** key navigation works (RIGHT focuses the PC grid, OK opens `AppView`);
+  Moonlight's AlertDialog "Are you sure you want to quit the running app?" is detected as
+  `dialog:["NO","YES"]` and `POST /api/click {"label":"NO"}` dismissed it. Starting the
+  "Desktop" app failed with `Connection Error: Failed to start Desktop (error 403)`:
+  Apollo's paired client "Project 1GB" has `perm` `0x03000000` (other clients have `0x07…`,
+  which includes Launch Apps) → grant **Launch Apps** in Apollo's web UI → Clients.
+- **Preinstalled streaming apps (nothing duplicated):** all live in
+  `/oem/bundled_uninstall_back-app/`:
+  - Netflix 8.108.0 → `UIWebViewActivity` → dialog "New version of application found. Do
+    you want to update?" (`dialog:["CANCEL","OK"]`) → `/api/click CANCEL` →
+    `SignupNativeTabletActivity` (Netflix sign-in, "Unlimited movies… LOG IN").
+  - Prime Video 3.0.246.15341 → default `.LauncherActivity` opened Chrome at
+    `amazon.com/ax/claim`; remote now starts `HomeScreenActivity` → `AuthPortalUIActivity`
+    Amazon sign-in; `/api/text "demo.user@example.com"` filled the email field.
+  - Disney+ 3.9.1 (`MainActivity`) and YouTube TV 2.03.06 (`MainActivity`) start normally.
+- **Home background upload:** `POST /api/wallpaper` with a 159,454-byte PNG →
+  `{"ok":true,"out":"saved","version":1797798235672,"width":390,"height":1060,"size":53390}`;
+  `content query content://com.sentominh.qrremote.wallpaper/home` returned
+  `_display_name=projector-home.jpg, _size=53390`. Projectivy lists the plugin as
+  "🔌 Projector Remote" at the end of the Launcher wallpaper providers; selecting it (like
+  Media file / Folder) opens Projectivy's **Premium** paywall (TRY 389.99) — not activated
+  and not bypassed. The remote-side main-menu background works without Premium.
 
 ## Known quirks
 

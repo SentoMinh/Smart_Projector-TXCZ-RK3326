@@ -57,14 +57,18 @@ and haptic/toast feedback.
 - **Volume**: Vol+, Mute, Vol− · **Media**: Prev, Play/Pause, Next
 - **Apps**: Projectivy, SmartTube, YouTube TV, Netflix, Disney+, Prime Video, VLC,
   Moonlight, Aurora Store, Chrome, Settings
-- **Type text** on the projector, **open a link** in Chrome
+- **Type / search** on the projector, **open a link** in Chrome
+- **Home background**: pick a picture from the main menu (remote background + projector
+  upload, see below)
+- **App hubs**: SmartTube hub (Open search / Type to search) and Moonlight hub (Select /
+  PC list / Back) replace the text box when those apps are in front
 
 ### Adaptive UI — live context from the projector screen
 
 The accessibility service (`canRetrieveWindowContent=true`, events
-`typeWindowStateChanged|typeWindowContentChanged`, flag `flagRetrieveInteractiveWindows`)
-scans the window tree (throttled to ~3 scans/sec) and publishes a live context at
-`GET /api/context`:
+`typeWindowStateChanged|typeWindowContentChanged`, flags
+`flagDefault|flagRetrieveInteractiveWindows|flagReportViewIds`) scans the window tree
+(throttled to ~3 scans/sec) and publishes a live context at `GET /api/context`:
 
 ```json
 {"ok":true,"pkg":"org.smarttube.stable","cls":"...SearchTagsActivity","app":"SmartTube",
@@ -75,13 +79,27 @@ scans the window tree (throttled to ~3 scans/sec) and publishes a live context a
   - **Context bar** under the header shows the foreground app / profile tag
     (`Home`, `Search mode`, `Browser`, `Settings`, `System`, `App`) and lights amber when an
     editable text field is detected.
-  - **Media apps** (SmartTube, YouTube TV, Netflix, Disney+, Prime Video, VLC, Moonlight):
-    the apps grid is hidden and the **text/search box moves to the top**; when an input
-    field exists (e.g. SmartTube search screen) the box is highlighted, labelled
-    "Search / type in <app>" and its text is set directly on the projector with
-    `AccessibilityNodeInfo.ACTION_SET_TEXT` — works for unicode too, no phone keyboard
-    relay or `input text` needed. Typing `SEARCH` key (phone doesn't show it; use Info/D-pad
-    or open search in the app) opens the field.
+  - **SmartTube hub:** whenever SmartTube is in front the apps grid hides and the text box
+    stays at the top as "Search / type in SmartTube", with hub actions **Open search** and
+    **Type to search**. SmartTube only shows autocomplete tags while typing — its video
+    search starts from the magnifier orb. So sending text from SmartTube's home/player first
+    opens its search screen (`SEARCH` key), waits for the editable field, sets the text with
+    `ACTION_SET_TEXT` (unicode OK) and then clicks `lb_search_bar_search_orb` (found by view
+    id thanks to `flagReportViewIds`). Results appear even with the TV keyboard open;
+    `/api/text` replies `{"ok":true,"out":"a11y+search"}`.
+  - **Other media apps** (YouTube TV, Netflix, Disney+, Prime Video, VLC): the apps grid
+    hides; the text box only appears when an editable field is actually detected (e.g.
+    Prime Video's Amazon sign-in field). When there is no text field, `POST /api/text`
+    returns `{"ok":false,"out":"No text field on TV …"}` instead of injecting random key
+    events through `input text` (which on this ROM could open unrelated OEM dialogs).
+  - **Moonlight hub:** replaces the text box with **Select** (OK) and **PC list / Back**
+    buttons. Moonlight's prompts (`NO` / `YES`) appear in the "Action on projector" card and
+    are clicked via `POST /api/click`. The full-screen stream exposes no accessibility
+    nodes, so in-stream control uses the D-pad / OK / Back buttons.
+  - **Soft keyboards (IME) are ignored:** window events from the input method
+    (`SoftInputWindow`, `com.android.inputmethod.*`, anything in `InputMethodManager`) never
+    replace the foreground app, and IME windows are skipped when scanning fields/dialogs —
+    with the TV keyboard open the context still reports SmartTube, not `Latin`.
   - **Browser (Chrome):** link field is highlighted (and `/api/context` even reports the
     current address-bar text as `hint`).
   - **Dialogs (`dialog: ["OK"]`, `["Allow","Deny"]` ...):** a prominent **"Action on
@@ -116,6 +134,50 @@ network, rescan the QR with the phone (an old bookmarked IP will no longer answe
 Networks with **AP / client isolation** (guest Wi-Fi, some hotspots and routers) block
 device-to-device traffic and cannot be used by any remote.
 
+### Home background picture (Projectivy wallpaper-provider plugin)
+
+The **Home background** button on the main menu opens an image picker. The chosen picture:
+
+- is resized on the phone (max 1600 px JPEG) and kept in `localStorage`, so the remote page
+  immediately uses it as its own main-menu background
+  (`body.has-home-bg[data-profile="home"]`);
+- is uploaded raw to the projector with `POST /api/wallpaper` (max 15 MB). `WallpaperStore`
+  downsamples it to ≤2048 px, re-encodes JPEG, saves `home_wallpaper.jpg` in app storage and
+  stores version / width / height in prefs. `WallpaperContentProvider` serves it read-only
+  at `content://com.sentominh.qrremote.wallpaper/home?v=<version>`.
+
+The same APK registers the official Projectivy wallpaper-provider plugin (API v1):
+`WallpaperPluginService` with action `tv.projectivy.plugin.WALLPAPER_PROVIDER`, UUID
+`8f2c5a1e-6b4d-4c3a-9e7f-2d1b8a6c4e90`, `updateMode=1`, `apiVersion=1`. After each upload a
+broadcast `tv.projectivy.plugin.action.WALLPAPER_PROVIDER_UPDATED` (provider id + reason 2)
+asks Projectivy to refresh; the service returns the current picture as a `Wallpaper`
+(`IMAGE`, `CROP`). In Projectivy: **Settings → Projectivy settings → Appearance → Wallpaper
+→ Launcher wallpaper → 🔌 Projector Remote**.
+
+**Projectivy Premium is required to select custom/plugin wallpaper providers** — the
+launcher shows its paywall when "Media file", "Folder" or a plugin provider is selected
+(free choices are None, Wikimedia Commons, Dynamic colors, Default wallpaper). This repo
+does not bypass that. Without Premium the remote-side background still works and the
+picture stays stored on the projector ready for when Premium is active. The plugin needs the
+`aidl/` sources and `aidl.exe` from build-tools; `build.ps1` generates `out/aidlgen` before
+`javac`.
+
+### Streaming apps already on the unit
+
+Netflix (`com.netflix.mediaclient` 8.108.0), Prime Video (`com.amazon.avod.thirdpartyclient`
+3.0.246.15341), Disney+ (`com.disney.disneyplus` 3.9.1), YouTube TV
+(`com.google.android.youtube.tv` 2.03.06) and GetApps were already preinstalled in
+`/oem/bundled_uninstall_back-app/` — nothing was installed again (no duplicates). Tested:
+
+- **Netflix:** `UIWebViewActivity` → "New version of application found. Do you want to
+  update?" dialog (detected as `dialog:["CANCEL","OK"]`) → CANCEL continues to the
+  Netflix sign-in screen (`SignupNativeTabletActivity`).
+- **Prime Video:** the default `.LauncherActivity` only opens `amazon.com/ax/claim` in
+  Chrome; `POST /api/app {"name":"prime"}` now launches
+  `com.amazon.avod.client.activity.HomeScreenActivity` directly → `AuthPortalUIActivity`
+  (Amazon sign-in inside Prime Video). The email field is editable and `/api/text` fills it.
+- **Disney+** (`MainActivity`) and **YouTube TV** (`MainActivity`) start normally.
+
 ## API (on the projector, port 8090)
 
 | Endpoint | Body (JSON or form) | Action |
@@ -123,10 +185,12 @@ device-to-device traffic and cannot be used by any remote.
 | `GET /` | – | remote UI (`assets/index.html`) |
 | `GET /api/status` | – | `{"ok":true,"device":"direct","ip":"…","port":8090,"url":"…"}` |
 | `POST /api/key` | `{"key":"HOME"}` (names: `UP DOWN LEFT RIGHT OK BACK HOME MENU INFO RECENTS POWER VOL_UP VOL_DOWN MUTE PLAY_PAUSE NEXT PREV STOP SEARCH ENTER DEL NOTIFICATION SETTINGS`, digits `0`-`9`; `"long":1` for long-press) | injects the key via the KeyInjector daemon (fallback: `input keyevent`) |
-| `POST /api/app` | `{"name":"smarttube"}` or `{"pkg":"..."}` | `startActivity` of the launch intent, fallback `monkey -p` via local adb |
-| `POST /api/text` | `{"text":"hello world"}` | sets the focused/first editable field via accessibility `ACTION_SET_TEXT` (unicode OK); falls back to `input text` (ASCII) |
+| `POST /api/app` | `{"name":"smarttube"}` or `{"pkg":"..."}` | `startActivity` of the launch intent (Prime Video is launched via `HomeScreenActivity`, see above); fallback `monkey -p` via local adb |
+| `POST /api/text` | `{"text":"hello world"}` | sets the focused/first editable field via accessibility `ACTION_SET_TEXT` (unicode OK). In SmartTube it opens search first if needed and clicks the search orb → `out:"a11y+search"`. Without an editable field it returns `ok:false` (never injects blind `input text`); if a field exists but rejects the text it falls back to `input text` (ASCII) |
 | `POST /api/click` | `{"label":"Allow"}` | clicks the visible clickable node with that label/content-desc via `ACTION_CLICK` (exact match first, then contains) |
 | `GET /api/context` | – | live foreground app, profile, editable field + hint, detected dialog button labels |
+| `POST /api/wallpaper` | raw image bytes (`Content-Type: image/*`, max 15 MB) | saves/resizes the home picture, stores it for the Projectivy provider plugin and notifies it → `{"ok":true,"out":"saved","version":…,"width":…,"height":…,"size":…}` |
+| `GET /api/wallpaper` | – | `{"ok":true,"has":false}` or `{"ok":true,"has":true,"uri":"content://…","version":…,"width":…,"height":…,"size":…}` |
 | `POST /api/url` | `{"url":"https://..."}` | opens the link (Chrome) |
 
 Key events are injected into `com.android.input` through `InputManager`; this is why
@@ -135,8 +199,9 @@ which the system ignored for HOME/BACK on this ROM.
 
 ## Build from source (Gradle-free)
 
-Requirements: JDK 17+, Android build-tools (aapt2, d8, zipalign, apksigner) and a platform
-`android.jar` (API 30 works). ZXing core 3.5.3 is downloaded automatically into `libs/`.
+Requirements: JDK 17+, Android build-tools (aapt2, aidl, d8, zipalign, apksigner) and a
+platform `android.jar` (API 30 works). ZXing core 3.5.3 is downloaded automatically into
+`libs/`. `aidl.exe` compiles `aidl/` into `out/aidlgen` (Projectivy wallpaper plugin API).
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File qr-app\build.ps1 -BuildTools <build-tools dir> -AndroidJar <android.jar>
@@ -145,10 +210,14 @@ powershell -ExecutionPolicy Bypass -File qr-app\build.ps1 -BuildTools <build-too
 
 - `HomeWatcherService` builds the QR bitmap at runtime with ZXing from
   `http://<current LAN IP>:8090/` (no hardcoded IP or PNG needed).
-- The accessibility service needs `canRetrieveWindowContent=true` for context detection. If
-  you update the APK and `/api/context` stays empty or `dialog` never appears, reboot the
-  projector once so the system binds the new service config (on the test unit toggling the
-  service alone was not enough after an in-place `adb install -r`).
+- The accessibility service needs `canRetrieveWindowContent=true` for context detection and
+  `flagReportViewIds` for clicking SmartTube's search orb by view id. If you update the APK
+  and `/api/context` stays empty, `dialog` never appears or SmartTube text lands without
+  searching, reboot the projector once so the system binds the new service config (on the
+  test unit toggling the service alone was not enough after an in-place `adb install -r`).
+- The old `d8` in build-tools r34 crashes (`NullPointerException: String.length()` on
+  `<parameter1>`) on anonymous inner classes and generic bridge methods compiled by recent
+  JDKs; the Projectivy plugin API classes therefore use top-level raw `Creator` classes.
 - JSON `dialog` labels come from clickable/short text nodes matching a curated list (OK,
   Cancel, Yes, No, Allow, Deny, Accept, Decline, Wait, Close app, Try again, Power off,
   Restart, Screenshot, …); system/permission windows accept one match, normal apps need two

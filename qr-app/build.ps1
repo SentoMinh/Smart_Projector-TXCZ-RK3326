@@ -36,9 +36,10 @@ python -c "import zipfile; z=zipfile.ZipFile(r'out\app-unsigned.apk','a',zipfile
 if ($LASTEXITCODE -ne 0) { throw "failed to add classes.dex" }
 
 & "$BuildTools\zipalign.exe" -f -p 4 out\app-unsigned.apk out\app-aligned.apk
-if (-not (Test-Path out\qr.keystore)) {
-  & keytool -genkeypair -keystore out\qr.keystore -alias qr -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=Phone Remote QR, O=Smart_Projector, C=VN"
+$keystore = Join-Path $app "debug.keystore"
+if (-not (Test-Path $keystore)) {
+  & keytool -genkeypair -keystore $keystore -alias qr -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=Phone Remote QR, O=Smart_Projector, C=VN"
 }
-& "$BuildTools\apksigner.bat" sign --ks out\qr.keystore --ks-key-alias qr --ks-pass pass:android --key-pass pass:android --out out\PhoneRemoteQR.apk out\app-aligned.apk
+& "$BuildTools\apksigner.bat" sign --ks $keystore --ks-key-alias qr --ks-pass pass:android --key-pass pass:android --out out\PhoneRemoteQR.apk out\app-aligned.apk
 & "$BuildTools\apksigner.bat" verify --print-certs out\PhoneRemoteQR.apk
 Write-Host "Built: $app\out\PhoneRemoteQR.apk"

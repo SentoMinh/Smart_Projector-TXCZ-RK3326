@@ -118,11 +118,21 @@ foreach ($p in $debloat) {
 Say "[5/6] Setting Projectivy as home / launcher..." "Cyan"
 if ($installed.ContainsKey("com.spocky.projengmenu")) {
   Run-Adb @("shell", "cmd package set-home-activity --user 0 com.spocky.projengmenu/.ui.home.MainActivity") | Out-Null
-  $a11y = "com.spocky.projengmenu/com.spocky.projengmenu.services.ProjectivyAccessibilityService"
+  $want = @("com.spocky.projengmenu/com.spocky.projengmenu.services.ProjectivyAccessibilityService")
   if ($installed.ContainsKey("com.sentominh.qrremote")) {
-    $a11y += ":com.sentominh.qrremote/com.sentominh.qrremote.HomeWatcherService"
+    $want += "com.sentominh.qrremote/com.sentominh.qrremote.HomeWatcherService"
   }
-  Run-Adb @("shell", "settings put secure enabled_accessibility_services $a11y") | Out-Null
+  $cur = Run-Adb @("shell", "settings get secure enabled_accessibility_services")
+  if ($cur -eq "null") { $cur = "" }
+  $have = @($cur -split ":" | Where-Object { $_ })
+  $merged = @($have + ($want | Where-Object { $have -notcontains $_ }) | Select-Object -Unique)
+  $mergedStr = $merged -join ":"
+  if ($mergedStr -ne $cur) {
+    Run-Adb @("shell", "settings put secure enabled_accessibility_services $mergedStr") | Out-Null
+    Say "    Accessibility services updated."
+  } else {
+    Say "    Accessibility services already configured (left unchanged)."
+  }
   Run-Adb @("shell", "settings put secure accessibility_enabled 1") | Out-Null
   Run-Adb @("shell", "settings put secure enabled_notification_listeners com.spocky.projengmenu/com.spocky.projengmenu.services.notification.NotificationListener") | Out-Null
   if ($installed.ContainsKey("com.shzhtxcz.txbox.launcher")) {

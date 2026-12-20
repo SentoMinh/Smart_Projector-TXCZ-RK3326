@@ -1,6 +1,7 @@
 package com.sentominh.qrremote;
 
 import android.accessibilityservice.AccessibilityService;
+import android.content.SharedPreferences;
 import android.graphics.PixelFormat;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
@@ -15,21 +16,28 @@ import android.widget.ImageView;
  * Accessibility service that watches foreground window changes.
  * When the Projectivy launcher is in front it draws the phone-remote QR code in the
  * top-right corner (TYPE_APPLICATION_OVERLAY); when any other app opens it removes it.
- * The system keeps this service bound, so the QR comes back automatically after switches
- * and after reboots.
+ * The last foreground package is persisted so that if the system rebinds this service
+ * while the home screen is already showing, the QR overlay is restored immediately.
  */
 public class HomeWatcherService extends AccessibilityService {
     private static final String TAG = "QrOverlay";
     private static final String HOME_PKG = "com.spocky.projengmenu";
+    private static final String PREFS = "qr";
+    private static final String KEY_LAST = "last_pkg";
 
     private WindowManager wm;
     private View overlay;
+    private SharedPreferences prefs;
 
     @Override
     protected void onServiceConnected() {
         super.onServiceConnected();
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
+        prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         Log.i(TAG, "service connected");
+        if (HOME_PKG.equals(prefs.getString(KEY_LAST, ""))) {
+            attach();
+        }
     }
 
     @Override
@@ -40,6 +48,8 @@ public class HomeWatcherService extends AccessibilityService {
         String p = pkg.toString();
         // ignore our own window and system transient windows (volume slider, toasts...)
         if (p.equals(getPackageName()) || p.equals("com.android.systemui")) return;
+        if (prefs == null) prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        prefs.edit().putString(KEY_LAST, p).apply();
         if (HOME_PKG.equals(p)) {
             attach();
         } else {

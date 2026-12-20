@@ -18,6 +18,7 @@ A practical, fully reversible guide to turning a no-name **TXCZ "Smart_Projector
 | 4 | Disabled OEM OTA / factory test / OEM stores / OEM launcher with `pm disable-user` (15 packages, reversible) | Less bloat, no accidental OTA, Projectivy stays Home after reboot |
 | 5 | Tuned 1 GB RAM device (0.5× animations, no package verifier, time zone, etc.) | Smoother UI, free RAM improved from ~523 MB → **~569 MB** (MemAvailable, idle) |
 | 6 | Paired **Moonlight** with **Apollo (Sunshine)** on the PC | PC discovered, paired as `Project 1GB` |
+| 7 | Added a **phone remote**: QR code overlay at top-right of the Projectivy home + local web controller on the PC | Scan with phone camera → D-pad, OK, Back, Home, Power, Volume, app shortcuts, text input |
 
 **Main caveats:** the firmware reports Android 11.0 but its SDK is **28 (Android 9)** and the userspace is **armeabi-v7a only** — use 32-bit/older APKs. Port 5555 was closed until USB debugging was enabled. `cmd package set-home-activity` alone did not survive a reboot; disabling the OEM launcher fixed it. `screencap` returns empty files on this ROM.
 
@@ -59,6 +60,14 @@ Smart_Projector-TXCZ-RK3326/
 │  ├─ start-server.bat    one-click local web server (Windows, needs Python 3)
 │  ├─ server.py           tiny HTTP server, prints the URL to open on the projector
 │  └─ site/index.html     helper page with intent:// buttons + app links (by Sento Minh)
+├─ remote/
+│  ├─ start-remote.bat    launches the phone remote server (port 8090)
+│  ├─ remote_server.py    HTTP API -> ADB (key events, app launch, text, URL)
+│  ├─ index.html          phone web remote UI (D-pad, power, volume, app shortcuts)
+│  └─ README.md           setup, API reference, auto-start on Windows logon
+├─ qr-app/
+│  ├─ AndroidManifest.xml · java/... · res/...   tiny QR overlay app (AccessibilityService)
+│  └─ build.ps1           Gradle-free build (aapt2 + javac + d8 + apksigner)
 └─ scripts/
    ├─ debloat.ps1         batch disable / restore / list (no files in /system touched)
    └─ adb_ui.py           small ADB UI helper (tap / key / dump UI)
@@ -189,6 +198,39 @@ Full tables, rationale and restore commands: **[`docs/DEBLOAT.md`](docs/DEBLOAT.
 4. Pairing done — Moonlight can now launch desktop/apps/games streamed from the PC.
 
 The pair request fails with `Out of order call to getservercert` if the PIN is entered too late/after the dialog was closed — just start pairing again.
+
+---
+
+## Step 5 — Phone remote with a QR code on the home screen (no remote? no problem)
+
+A tiny app (`com.sentominh.qrremote`, "Phone Remote QR") shows a **QR code at the top-right
+of the Projectivy home screen**. Scan it with your phone camera → the phone browser opens a
+web remote served by the PC on port **8090**:
+
+- D-pad (hold to repeat), OK, Back, Home, Recents, Menu, Info
+- Power (tap; hold = power menu), Volume +/−, Mute, media Prev/Play/Next
+- App shortcuts: Projectivy, SmartTube, YouTube TV, Netflix, Disney+, Prime Video, VLC, Moonlight, Aurora Store, Chrome, Settings
+- Type text on the projector, open a link in Chrome
+
+The QR overlay only appears while Projectivy is in front, is non-touchable (taps pass
+through), and comes back automatically after reboots — it is driven by an
+AccessibilityService watching window changes plus a `SYSTEM_ALERT_WINDOW` appop.
+
+Quick install (full steps in [`remote/README.md`](remote/README.md)):
+
+```bash
+adb install -r qr-app/out/PhoneRemoteQR.apk
+adb shell appops set com.sentominh.qrremote SYSTEM_ALERT_WINDOW allow
+adb shell settings put secure enabled_accessibility_services \
+  com.spocky.projengmenu/com.spocky.projengmenu.services.ProjectivyAccessibilityService:com.sentominh.qrremote/com.sentominh.qrremote.HomeWatcherService
+adb shell settings put secure accessibility_enabled 1
+# on the PC:
+python remote/remote_server.py        # or remote\start-remote.bat, prints http://<PC-IP>:8090
+```
+
+QR code image and the overlay URL are configured in
+`qr-app/java/com/sentominh/qrremote/RemoteConfig.java` + `qr-app/res/drawable-nodpi/qr.png`
+(see `remote/README.md` for the 2-line QR generation command and the Gradle-free build).
 
 ---
 

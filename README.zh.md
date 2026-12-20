@@ -174,6 +174,19 @@ adb shell setprop persist.sys.timezone Asia/Ho_Chi_Minh
 
 ---
 
+## 第 5 步 — 手机遥控器：主屏幕右上角二维码
+
+小应用（`com.sentominh.qrremote`，"Phone Remote QR"）会在 Projectivy 主屏幕**右上角显示二维码**。用手机相机扫描后即可在手机浏览器打开电脑在 **8090** 端口提供的网页遥控器：
+
+- 方向键（长按连发）、OK、返回、Home、最近任务、菜单、信息
+- 电源（短按；长按 = 电源菜单）、音量 +/−、静音、媒体 上一曲/播放暂停/下一曲
+- 应用快捷方式：Projectivy、SmartTube、YouTube TV、Netflix、Disney+、Prime Video、VLC、Moonlight、Aurora Store、Chrome、设置
+- 在投影仪上输入文字、在 Chrome 中打开链接
+
+二维码仅在 Projectivy 主屏幕显示，不拦截触摸，重启后自动恢复（由 AccessibilityService 监听窗口变化 + `SYSTEM_ALERT_WINDOW` 授权实现）。完整说明见 [`remote/README.md`](remote/README.md)。
+
+---
+
 ## 结果
 
 | 指标 | 之前 | 之后 |

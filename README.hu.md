@@ -174,6 +174,19 @@ Ha a PIN túl későn érkezik, vagy a párbeszédablak bezárult: `Out of order
 
 ---
 
+## 5. lépés — Telefonos távirányító QR-kóddal a főképernyőn
+
+Egy kis alkalmazás (`com.sentominh.qrremote`, „Phone Remote QR”) **QR-kódot jelenít meg a Projectivy főképernyő jobb felső sarkában**. Olvasd be a telefon kamerájával → a telefon böngészője megnyitja a PC-n futó távirányító weboldalt a **8090**-es porton:
+
+- D-pad (nyomva tartás ismétel), OK, Back, Home, Recents, Menu, Info
+- Power (koppintás; hosszan = bekapcsolási menü), hangerő +/−, némítás, média előző/lejátszás/következő
+- App gyorsgombok: Projectivy, SmartTube, YouTube TV, Netflix, Disney+, Prime Video, VLC, Moonlight, Aurora Store, Chrome, Beállítások
+- Szövegbevitel a kivetítőn, link megnyitása Chrome-ban
+
+A QR csak a Projectivy főképernyőn látszik, nem fogad érintést, újraindítás után automatikusan visszatér (AccessibilityService + `SYSTEM_ALERT_WINDOW` engedély). Részletek: [`remote/README.md`](remote/README.md).
+
+---
+
 ## Eredmények
 
 | Mutató | Előtte | Utána |

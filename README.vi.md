@@ -174,6 +174,19 @@ Nếu nhập PIN quá trễ/đã đóng hộp thoại sẽ gặp lỗi `Out of o
 
 ---
 
+## Bước 5 — Điều khiển bằng điện thoại kèm mã QR trên màn hình chính
+
+Một ứng dụng nhỏ (`com.sentominh.qrremote`, "Phone Remote QR") hiển thị **mã QR ở góc trên bên phải** màn hình chính Projectivy. Quét mã bằng camera điện thoại → trình duyệt mở trang điều khiển từ xa do PC phục vụ ở cổng **8090**:
+
+- D-pad (giữ để lặp), OK, Back, Home, Recents, Menu, Info
+- Nguồn (nhấn; giữ = menu nguồn), Âm lượng +/−, Mute, media Trước/Phát-Tạm dừng/Sau
+- Phím tắt ứng dụng: Projectivy, SmartTube, YouTube TV, Netflix, Disney+, Prime Video, VLC, Moonlight, Aurora Store, Chrome, Settings
+- Gõ chữ lên máy chiếu, mở liên kết trong Chrome
+
+Mã QR chỉ hiện khi Projectivy đang mở, không chặn cảm ứng, tự trở lại sau khi khởi động lại (dùng AccessibilityService theo dõi cửa sổ + quyền `SYSTEM_ALERT_WINDOW`). Hướng dẫn đầy đủ: [`remote/README.md`](remote/README.md).
+
+---
+
 ## Kết quả
 
 | Chỉ số | Trước | Sau |

@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#101214">
+<title>Projector Remote</title>
+<style>
+  :root { color-scheme: dark; --bg:#0d1014; --panel:#161c24; --panel2:#1f2834; --line:#2b3644; --txt:#eef2f7; --dim:#8fa0b5; --accent:#3d8bfd; --ok:#39b36b; --warn:#e0a33a; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin:0; padding:0; background:var(--bg); color:var(--txt); font-family:"Segoe UI", Roboto, Arial, sans-serif; overscroll-behavior:none; }
+  body { max-width: 520px; margin: 0 auto; padding: 10px 12px 28px; user-select:none; }
+  header { display:flex; align-items:center; justify-content:space-between; padding: 6px 4px 10px; }
+  header h1 { font-size: 18px; margin:0; font-weight: 700; letter-spacing:.2px; }
+  #status { font-size: 12px; padding: 3px 9px; border-radius: 20px; background:#1c2430; color:var(--dim); border:1px solid var(--line); }
+  #status.on { color:#b9f5cf; border-color:#245b3c; background:#12261b; }
+  #status.off { color:#ffc9c9; border-color:#6b2b2b; background:#2a1414; }
+  .row { display:flex; gap:8px; margin-bottom: 10px; }
+  button { border:1px solid var(--line); background:var(--panel); color:var(--txt); border-radius: 14px; font-size: 17px; font-weight: 600; padding: 13px 8px; cursor:pointer; touch-action: manipulation; font-family: inherit; transition: background .06s, transform .06s; }
+  button:active, button.pressed { background: var(--panel2); border-color: var(--accent); transform: scale(.97); }
+  button small { display:block; font-weight:400; font-size:11px; color:var(--dim); margin-top:2px; }
+  .grow { flex:1; }
+  .pill { display:flex; gap:8px; }
+  .pill button { flex:1; }
+  .pad { display:grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 62px); gap: 8px; margin: 4px 0 12px; }
+  .pad button { font-size: 22px; padding:0; display:flex; align-items:center; justify-content:center; }
+  .pad .up { grid-column:2; grid-row:1; }
+  .pad .left { grid-column:1; grid-row:2; }
+  .pad .ok { grid-column:2; grid-row:2; background:#1b3a2a; border-color:#2e6b49; font-size: 16px; }
+  .pad .ok:active { background:#245136; }
+  .pad .right { grid-column:3; grid-row:2; }
+  .pad .down { grid-column:2; grid-row:3; }
+  .side { display:flex; gap:8px; margin-bottom:12px; align-items:stretch; }
+  .side .volcol { display:flex; flex-direction:column; gap:8px; flex:1; }
+  .side .volcol button { padding: 9px 6px; font-size: 15px; }
+  .side .big { flex:1; display:flex; flex-direction:column; gap:8px; }
+  .side .big button { flex:1; }
+  .power { background:#2a1616; border-color:#5a2b2b; }
+  .power:active { background:#3a1c1c; border-color:#e06666; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: var(--dim); margin: 16px 4px 8px; font-weight:600; }
+  .apps { display:grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .apps button { padding: 12px 4px; font-size: 14px; border-radius: 12px; }
+  .apps .sub { display:block; font-size:10px; color:var(--dim); font-weight:400; margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .typerow { display:flex; gap:8px; }
+  .typerow input { flex:1; min-width:0; padding: 13px 12px; border-radius: 12px; border:1px solid var(--line); background:#0f141a; color:var(--txt); font-size:16px; font-family:inherit; user-select:text; }
+  .typerow button { padding: 13px 16px; background:#1a2d44; border-color:#2c4c73; }
+  .hint { font-size: 11.5px; color: var(--dim); margin: 6px 4px 0; line-height: 1.4; }
+  #toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%) translateY(80px); background:#0b1220ee; border:1px solid var(--line); color:#dbe7f5; padding: 8px 14px; border-radius: 20px; font-size: 13px; opacity:0; transition: all .18s; pointer-events:none; z-index:9; max-width: 90vw; }
+  #toast.show { opacity:1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Projector Remote</h1>
+  <span id="status">connecting...</span>
+</header>
+
+<div class="row">
+  <button class="grow" onclick="key('POWER')">⏻ Power<small>hold = power menu</small></button>
+  <button class="grow" onclick="key('HOME')">🏠 Home</button>
+  <button class="grow" onclick="key('RECENTS')">▣ Recents</button>
+</div>
+
+<div class="pad">
+  <button class="up" data-repeat="1" onclick="key('UP')">▲</button>
+  <button class="left" data-repeat="1" onclick="key('LEFT')">◀</button>
+  <button class="ok" onclick="key('OK')">OK</button>
+  <button class="right" data-repeat="1" onclick="key('RIGHT')">▶</button>
+  <button class="down" data-repeat="1" onclick="key('DOWN')">▼</button>
+</div>
+
+<div class="side">
+  <div class="volcol">
+    <button data-repeat="1" onclick="key('VOL_UP')">🔊 Vol +</button>
+    <button onclick="key('MUTE')">🔇 Mute</button>
+    <button data-repeat="1" onclick="key('VOL_DOWN')">🔉 Vol −</button>
+  </div>
+  <div class="big">
+    <button onclick="key('BACK')">↩ Back</button>
+    <button onclick="key('MENU')">☰ Menu</button>
+    <button onclick="key('INFO')">ℹ Info</button>
+  </div>
+</div>
+
+<div class="row">
+  <button class="grow" onclick="key('PREV')">⏮</button>
+  <button class="grow" onclick="key('PLAY_PAUSE')">⏯ Play / Pause</button>
+  <button class="grow" onclick="key('NEXT')">⏭</button>
+</div>
+
+<h2>Apps</h2>
+<div class="apps">
+  <button onclick="app('projectivy')">Projectivy<span class="sub">Home</span></button>
+  <button onclick="app('smarttube')">SmartTube<span class="sub">YouTube</span></button>
+  <button onclick="app('youtubetv')">YouTube TV<span class="sub">preinstalled</span></button>
+  <button onclick="app('netflix')">Netflix<span class="sub">preinstalled</span></button>
+  <button onclick="app('disney')">Disney+<span class="sub">preinstalled</span></button>
+  <button onclick="app('prime')">Prime Video<span class="sub">preinstalled</span></button>
+  <button onclick="app('vlc')">VLC<span class="sub">player</span></button>
+  <button onclick="app('moonlight')">Moonlight<span class="sub">PC streaming</span></button>
+  <button onclick="app('aurora')">Aurora Store<span class="sub">app store</span></button>
+  <button onclick="app('chrome')">Chrome<span class="sub">browser</span></button>
+  <button onclick="app('settings')">Settings<span class="sub">OEM</span></button>
+  <button onclick="app('googlesettings')">Stock Settings<span class="sub">AOSP</span></button>
+</div>
+
+<h2>Type text on projector</h2>
+<div class="typerow">
+  <input id="txt" type="text" placeholder="Search YouTube, type in apps..." autocomplete="off" autocapitalize="off" spellcheck="false">
+  <button onclick="sendText()">Send</button>
+</div>
+<p class="hint">Works in search fields. ASCII letters/digits and simple punctuation only (no Vietnamese accents).</p>
+
+<h2>Open a link in Chrome</h2>
+<div class="typerow">
+  <input id="url" type="url" placeholder="https://..." autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url">
+  <button onclick="sendUrl()">Open</button>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+let toastTimer = null;
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 1600);
+}
+function buzz(ms = 8) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
+async function post(path, data) {
+  try {
+    const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || j.ok === false) { toast('Error: ' + (j.out || j.error || r.status)); return; }
+    return j;
+  } catch (e) { toast('Connection lost'); setStatus(false); }
+}
+async function key(name, longpress = false) { buzz(); const j = await post('/api/key', { key: name, long: longpress ? 1 : 0 }); if (j) toast(j.out && j.ok ? '✓ ' + name : '✓ ' + name); }
+async function app(name) { buzz(12); post('/api/app', { name }).then(j => { if (j) toast('Opening...'); }); }
+async function sendText() {
+  const v = $('#txt').value.trim(); if (!v) return;
+  buzz(12); const j = await post('/api/text', { text: v }); if (j) { toast('Text sent'); $('#txt').value = ''; }
+}
+async function sendUrl() {
+  const v = $('#url').value.trim(); if (!v) return;
+  buzz(12); const j = await post('/api/url', { url: v }); if (j) { toast('Opening link'); $('#url').value = ''; }
+}
+function setStatus(ok) {
+  const s = $('#status'); s.textContent = ok ? '● connected' : '● offline';
+  s.className = ok ? 'on' : 'off';
+}
+async function poll() {
+  try {
+    const r = await fetch('/api/status', { cache: 'no-store' });
+    const j = await r.json();
+    setStatus(!!j.ok);
+  } catch (e) { setStatus(false); }
+}
+// long-press = longpress power; repeat for directional/volume keys
+document.querySelectorAll('button').forEach(btn => {
+  const txt = btn.textContent.trim();
+  let holdTimer = null, repTimer = null, held = false;
+  if (txt.includes('Power')) {
+    btn.addEventListener('pointerdown', (e) => {
+      held = false;
+      holdTimer = setTimeout(() => { held = true; buzz(25); key('POWER', true); }, 650);
+    });
+    const cancel = () => clearTimeout(holdTimer);
+    btn.addEventListener('pointerup', cancel); btn.addEventListener('pointerleave', cancel); btn.addEventListener('pointercancel', cancel);
+    btn.addEventListener('click', (e) => { if (held) { e.stopImmediatePropagation(); held = false; } }, true);
+  }
+  if (btn.dataset.repeat === '1') {
+    let delay = null;
+    const start = (e) => {
+      const m = (btn.getAttribute('onclick') || '').match(/key\('([A-Z_]+)'\)/);
+      if (!m) return;
+      delay = setTimeout(() => { repTimer = setInterval(() => { post('/api/key', { key: m[1] }); }, 140); }, 420);
+    };
+    const stop = () => { clearTimeout(delay); clearInterval(repTimer); delay = null; repTimer = null; };
+    btn.addEventListener('pointerdown', start);
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => btn.addEventListener(ev, stop));
+  }
+});
+$('#txt').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); sendText(); } });
+$('#url').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); sendUrl(); } });
+poll(); setInterval(poll, 5000);
+</script>
+</body>
+</html>

@@ -6,3 +6,10 @@ __pycache__/
 *.pyc
 .DS_Store
 Thumbs.db
+
+# phone remote local files
+remote/config.json
+remote/remote.log
+remote/qr.png
+qr-app/res/drawable-nodpi/qr.png
+qr-app/out/

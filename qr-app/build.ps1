@@ -1,0 +1,44 @@
+# Build PhoneRemoteQR.apk without Gradle (aapt2 + javac + d8 + zipalign + apksigner)
+# Requirements:
+#   - JDK 17+ on PATH (javac, jar, keytool)
+#   - Android SDK build-tools (aapt2, d8.bat, zipalign, apksigner) -> pass -BuildTools
+#   - Android platform android.jar                                 -> pass -AndroidJar
+#   - res\drawable-nodpi\qr.png generated from your remote URL (see remote/README.md)
+param(
+  [string]$BuildTools = $env:ANDROID_BUILD_TOOLS,
+  [string]$AndroidJar = $env:ANDROID_JAR
+)
+$ErrorActionPreference = "Stop"
+if (-not $BuildTools -or -not (Test-Path "$BuildTools\aapt2.exe")) {
+  throw "Pass -BuildTools <dir containing aapt2.exe, d8.bat, zipalign.exe, apksigner.bat> or set ANDROID_BUILD_TOOLS"
+}
+if (-not $AndroidJar -or -not (Test-Path $AndroidJar)) {
+  throw "Pass -AndroidJar <path to platform android.jar> or set ANDROID_JAR"
+}
+$app = Split-Path -Parent $MyInvocation.MyCommand.Path
+Set-Location $app
+if (-not (Test-Path "res\drawable-nodpi\qr.png")) {
+  throw "Missing res\drawable-nodpi\qr.png - generate the QR code first (see remote/README.md)"
+}
+Remove-Item -Recurse -Force out -ErrorAction SilentlyContinue
+New-Item -ItemType Directory -Force -Path out\dex | Out-Null
+
+& "$BuildTools\aapt2.exe" compile --dir res -o out\res.zip
+& "$BuildTools\aapt2.exe" link -o out\base.apk -I $AndroidJar --manifest AndroidManifest.xml -R out\res.zip --java out\gen --auto-add-overlay
+
+$src = @(Get-ChildItem java,out\gen -Recurse -Filter *.java | ForEach-Object { $_.FullName })
+& javac -encoding UTF-8 --release 8 -cp $AndroidJar -d out\classes @src
+& jar cf out\classes.jar -C out\classes .
+& "$BuildTools\d8.bat" --release --lib $AndroidJar --output out\dex out\classes.jar
+
+Copy-Item out\base.apk out\app-unsigned.apk
+python -c "import zipfile; z=zipfile.ZipFile(r'out\app-unsigned.apk','a',zipfile.ZIP_DEFLATED); z.write(r'out\dex\classes.dex','classes.dex'); z.close()"
+if ($LASTEXITCODE -ne 0) { throw "failed to add classes.dex" }
+
+& "$BuildTools\zipalign.exe" -f -p 4 out\app-unsigned.apk out\app-aligned.apk
+if (-not (Test-Path out\qr.keystore)) {
+  & keytool -genkeypair -keystore out\qr.keystore -alias qr -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=Phone Remote QR, O=Smart_Projector, C=VN"
+}
+& "$BuildTools\apksigner.bat" sign --ks out\qr.keystore --ks-key-alias qr --ks-pass pass:android --key-pass pass:android --out out\PhoneRemoteQR.apk out\app-aligned.apk
+& "$BuildTools\apksigner.bat" verify --print-certs out\PhoneRemoteQR.apk
+Write-Host "Built: $app\out\PhoneRemoteQR.apk"

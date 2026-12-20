@@ -145,8 +145,8 @@ public class RemoteHttpServer extends Thread {
                     byte[] html = loadIndex();
                     respond(out, 200, "text/html; charset=utf-8", html);
                 } else if (path.equals("/api/status")) {
-                    String json = "{\"ok\":true,\"device\":\"direct\",\"ip\":\"" + jsonEsc(NetInfo.lanIp())
-                            + "\",\"port\":" + port + ",\"url\":\"" + jsonEsc(NetInfo.remoteUrl()) + "\"}";
+                    String json = "{\"ok\":true,\"device\":\"direct\",\"ip\":\"" + jsonEsc(NetInfo.lanIp(ctx))
+                            + "\",\"port\":" + port + ",\"url\":\"" + jsonEsc(NetInfo.remoteUrl(ctx)) + "\"}";
                     respond(out, 200, "application/json; charset=utf-8", json.getBytes(StandardCharsets.UTF_8));
                 } else if (path.equals("/api/apps")) {
                     respond(out, 200, "application/json; charset=utf-8", appsJson().getBytes(StandardCharsets.UTF_8));

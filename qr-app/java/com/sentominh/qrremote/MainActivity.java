@@ -13,6 +13,9 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 public class MainActivity extends Activity {
+    private TextView infoView;
+    private NetMonitor netMonitor;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -27,19 +30,12 @@ public class MainActivity extends Activity {
         root.setPadding(48, 48, 48, 48);
         root.setBackgroundColor(Color.parseColor("#101214"));
 
-        TextView tv = new TextView(this);
-        tv.setText("Projector Remote (direct)\n\n"
-                + "The projector runs its own phone remote web server.\n"
-                + "Open this on your phone (same Wi-Fi):\n\n"
-                + NetInfo.remoteUrl() + "\n\n"
-                + "The QR code at the top-right of the Projectivy home screen encodes this address.\n"
-                + "No PC required.\n\n"
-                + "If the QR does not appear, enable the accessibility service:\n"
-                + "Settings > Accessibility > Phone Remote QR");
-        tv.setTextColor(Color.WHITE);
-        tv.setTextSize(20);
-        tv.setGravity(Gravity.CENTER);
-        root.addView(tv);
+        infoView = new TextView(this);
+        infoView.setTextColor(Color.WHITE);
+        infoView.setTextSize(20);
+        infoView.setGravity(Gravity.CENTER);
+        renderInfo();
+        root.addView(infoView);
 
         Button btn = new Button(this);
         btn.setText("Accessibility settings");
@@ -53,5 +49,41 @@ public class MainActivity extends Activity {
         root.addView(btn2);
 
         setContentView(root);
+    }
+
+    private void renderInfo() {
+        if (infoView == null) return;
+        String url = NetInfo.remoteUrl(this);
+        String where = url.isEmpty()
+                ? "No network connection.\nConnect the projector to Wi-Fi (or a hotspot) and this\naddress updates automatically."
+                : url;
+        infoView.setText("Projector Remote (direct)\n\n"
+                + "The projector runs its own phone remote web server.\n"
+                + "Open this on your phone (same Wi-Fi / hotspot):\n\n"
+                + where + "\n\n"
+                + "The QR code at the top-right of the Projectivy home screen encodes this address\n"
+                + "and follows Wi-Fi / IP changes automatically.\n"
+                + "No PC or internet connection required.\n\n"
+                + "If the QR does not appear, enable the accessibility service:\n"
+                + "Settings > Accessibility > Phone Remote QR");
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        renderInfo();
+        if (netMonitor == null) {
+            netMonitor = new NetMonitor(this, this::renderInfo);
+            netMonitor.start();
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        if (netMonitor != null) {
+            netMonitor.stop();
+            netMonitor = null;
+        }
+        super.onPause();
     }
 }

@@ -99,7 +99,7 @@ CH Play/Netflix keep working.
 - The projector's platform certificate is not a public AOSP test key
   (SHA-1 `41:79:1C:…`), so a system-UID app was not possible; local-adbd route was used.
 
-## Adaptive phone UI from live projector context (final APK, 279,068 bytes)
+## Adaptive phone UI from live projector context (APK, 279,068 bytes)
 
 The accessibility service now has `canRetrieveWindowContent=true`, listens to
 `typeWindowStateChanged|typeWindowContentChanged` and (throttled) scans the visible window
@@ -125,6 +125,27 @@ tree into `ContextState`, exposed as `GET /api/context`. Measured on the unit:
 - Limits: only apps exposing accessibility nodes are visible (SmartTube, Chrome, dialogs
   work); SurfaceView/canvas-drawn screens (Moonlight stream, some players) expose no nodes —
   those still get app/profile detection but no per-button context.
+
+## Network change / new location (final APK, 283,164 bytes)
+
+- `NetInfo` no longer returns the first interface it finds and never falls back to
+  `127.0.0.1`: it scores the live `ConnectivityManager` link properties (Wi-Fi/Ethernet
+  transport, active network, private IPv4; VPN/link-local/loopback excluded, `NetworkInterface`
+  fallback) and returns `""` when offline. `NetMonitor` registers default + Wi-Fi +
+  Ethernet `NetworkCallback`s with a 350 ms debounce so DHCP can finish first.
+- Real test on the unit (Wi-Fi toggled off/on while the Projectivy home QR was showing;
+  toggle done by a detached on-device script with auto re-enable and reboot fallback):
+  - 02:50:43 `svc wifi disable` → 02:50:44 `network changed: overlay
+    'http://192.168.50.128:8090/' -> ''`, overlay replaced by the "No Wi-Fi" card; keeper
+    logged `network lost, waiting for Wi-Fi`.
+  - 02:50:52 `svc wifi enable` → 02:51:00 `network changed: overlay '' ->
+    'http://192.168.50.128:8090/'`, QR re-attached; keeper notification updated to the URL.
+  - PC HTTP poll was unreachable during the test and answered again ~12 s after disable;
+    `/api/status`, `/api/context` (Projectivy home), `/api/key` (HOME through the KeyInjector
+    daemon) all worked after reconnecting, and the installed APK was rebuilt from the repo
+    build script (283,164 bytes, same signing key).
+- This router handed out the same IP again; a new DHCP address goes through the same
+  callback and URL comparison, so the QR is re-rendered with the new address.
 
 ## Known quirks
 

@@ -92,6 +92,30 @@ scans the window tree (throttled to ~3 scans/sec) and publishes a live context a
 - Context scanning is also what makes the projector's own dialogs (e.g. the long-press power
   dialog "Do you want to shut down? OK") show up on the phone.
 
+### Moving to another location / changing Wi-Fi
+
+Nothing is hardcoded: `NetInfo` reads the live IP from `ConnectivityManager`
+(Wi-Fi/Ethernet networks preferred, active network boosted, VPN/link-local/loopback
+excluded, `NetworkInterface` fallback) and `NetMonitor` listens for network changes
+(default network + Wi-Fi + Ethernet requests; `onAvailable`, `onLost`,
+`onLinkPropertiesChanged`, debounced 350 ms so DHCP has time to hand out the address).
+When the projector joins another router, gets a new DHCP lease or reconnects after boot:
+
+- the **QR overlay** on the Projectivy home screen re-renders with the new IP; while
+  offline it shows a **"No Wi-Fi — Connect to a network"** card instead of a useless QR.
+  If another app is in front, the next return to home draws the up-to-date QR.
+- the **`RemoteKeeperService` notification** updates its address (or "Waiting for Wi-Fi /
+  network").
+- **`MainActivity`** on the projector screen shows the live URL and updates while open.
+- **`GET /api/status`** computes `ip` / `url` on every request.
+
+Only the LAN matters — **no internet access is required** (a phone hotspot works too).
+The HTTP server binds `0.0.0.0:8090` and the key daemon / local adbd talk over
+`127.0.0.1`, so they survive network switches. After connecting the projector to the new
+network, rescan the QR with the phone (an old bookmarked IP will no longer answer).
+Networks with **AP / client isolation** (guest Wi-Fi, some hotspots and routers) block
+device-to-device traffic and cannot be used by any remote.
+
 ## API (on the projector, port 8090)
 
 | Endpoint | Body (JSON or form) | Action |

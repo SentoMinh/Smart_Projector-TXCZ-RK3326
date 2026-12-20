@@ -76,6 +76,13 @@ appears as big buttons that click that exact node via `POST /api/click`.
 Limitation: screens drawn only to a Surface/canvas (e.g. a Moonlight stream) expose no
 accessibility nodes, so those still get app-level adaptation only.
 
+### What happens if I move the projector to another location with a different Wi-Fi?
+Nothing to reconfigure. The app detects the new network automatically and redraws the QR
+overlay (plus the persistent notification and `GET /api/status`) with the new IP, shows a
+"No Wi-Fi" card while offline, and works on any LAN or phone hotspot without internet.
+Just connect the projector to the new Wi-Fi once (Settings → Network) and rescan the QR
+code with the phone. Guest/isolated Wi-Fi that blocks device-to-device traffic won't work.
+
 ### Credits
 Created by **Sento Minh** (2026).
 All third-party apps and tools belong to their respective authors:

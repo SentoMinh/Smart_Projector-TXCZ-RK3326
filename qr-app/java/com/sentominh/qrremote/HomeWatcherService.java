@@ -10,11 +10,13 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
+import android.util.TypedValue;
 import android.view.Gravity;
-import android.view.View;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
+import android.widget.TextView;
 
 import com.google.zxing.BarcodeFormat;
 import com.google.zxing.EncodeHintType;
@@ -27,8 +29,9 @@ import java.util.Map;
 /**
  * Accessibility service:
  *  - QR overlay: when the Projectivy launcher is in front, draws the phone-remote QR code
- *    (http://<projector-ip>:8090/, served by this app) in the top-right corner; removes it
- *    in every other app.
+ *    (http://<current projector-ip>:8090/, served by this app) in the top-right corner;
+ *    removes it in every other app. Re-renders automatically when the Wi-Fi / IP changes
+ *    (new location, hotspot, DHCP renewal) and shows a "No Wi-Fi" card while offline.
  *  - Live context: forwards foreground app changes and (throttled) window-content scans to
  *    ContextState, which exposes text fields and dialog buttons to the phone remote.
  *  - Makes sure the direct remote HTTP server is running.
@@ -42,7 +45,9 @@ public class HomeWatcherService extends AccessibilityService {
     private static volatile HomeWatcherService sInstance;
 
     private WindowManager wm;
-    private View overlay;
+    private FrameLayout overlay;
+    private String overlayUrl;
+    private NetMonitor netMonitor;
     private SharedPreferences prefs;
     private Handler handler;
     private final Runnable scanRunnable = this::runScan;
@@ -67,7 +72,11 @@ public class HomeWatcherService extends AccessibilityService {
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         handler = new Handler(Looper.getMainLooper());
         RemoteServerManager.start(getApplicationContext());
-        Log.i(TAG, "accessibility service connected, url=" + NetInfo.remoteUrl());
+        Log.i(TAG, "accessibility service connected, url=" + NetInfo.remoteUrl(this));
+        if (netMonitor == null) {
+            netMonitor = new NetMonitor(this, this::refreshOverlay);
+            netMonitor.start();
+        }
         String lastPkg = prefs.getString(KEY_LAST, "");
         if (!lastPkg.isEmpty() && !lastPkg.equals(getPackageName())) {
             ContextState.setForeground(lastPkg, "");
@@ -144,25 +153,48 @@ public class HomeWatcherService extends AccessibilityService {
     private void attach() {
         if (overlay != null) return;
         if (wm == null) wm = (WindowManager) getSystemService(WINDOW_SERVICE);
-        int pxSize = dp(126);
-        Bitmap qr = makeQr(NetInfo.remoteUrl(), 480);
-        ImageView iv = new ImageView(this);
-        if (qr != null) {
-            iv.setImageBitmap(qr);
-            iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        }
+        if (wm == null) return;
+        String url = NetInfo.remoteUrl(this);
         int pad = dp(5);
-        iv.setPadding(pad, pad, pad, pad);
+        int qrSize = dp(126);
+
+        FrameLayout box = new FrameLayout(this);
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(0xFFFFFFFF);
         bg.setCornerRadius(dp(10));
-        iv.setBackground(bg);
+        box.setBackground(bg);
+        box.setPadding(pad, pad, pad, pad);
+
+        int width;
+        int height;
+        if (!url.isEmpty()) {
+            Bitmap qr = makeQr(url, 480);
+            ImageView iv = new ImageView(this);
+            if (qr != null) {
+                iv.setImageBitmap(qr);
+                iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            }
+            box.addView(iv, new FrameLayout.LayoutParams(qrSize, qrSize));
+            width = qrSize + pad * 2;
+            height = qrSize + pad * 2;
+        } else {
+            TextView tv = new TextView(this);
+            tv.setText("No Wi-Fi\nConnect to a network");
+            tv.setTextColor(Color.BLACK);
+            tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+            tv.setGravity(Gravity.CENTER);
+            int w = dp(140);
+            int h = dp(74);
+            box.addView(tv, new FrameLayout.LayoutParams(w, h));
+            width = w + pad * 2;
+            height = h + pad * 2;
+        }
 
         int type = Build.VERSION.SDK_INT >= 26
                 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
                 : WindowManager.LayoutParams.TYPE_PHONE;
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
-                pxSize, pxSize, type,
+                width, height, type,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                         | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
                         | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
@@ -171,9 +203,10 @@ public class HomeWatcherService extends AccessibilityService {
         lp.x = dp(8);
         lp.y = dp(78);
         try {
-            wm.addView(iv, lp);
-            overlay = iv;
-            Log.i(TAG, "overlay attached url=" + NetInfo.remoteUrl());
+            wm.addView(box, lp);
+            overlay = box;
+            overlayUrl = url;
+            Log.i(TAG, url.isEmpty() ? "overlay attached (no network)" : "overlay attached url=" + url);
         } catch (Exception e) {
             Log.e(TAG, "addView failed", e);
         }
@@ -187,7 +220,18 @@ public class HomeWatcherService extends AccessibilityService {
             Log.e(TAG, "removeView failed", e);
         }
         overlay = null;
+        overlayUrl = null;
         Log.i(TAG, "overlay detached");
+    }
+
+    /** Re-render the QR overlay when Wi-Fi / IP changes while the home screen is showing. */
+    private void refreshOverlay() {
+        if (overlay == null) return;
+        String url = NetInfo.remoteUrl(this);
+        if (url.equals(overlayUrl)) return;
+        Log.i(TAG, "network changed: overlay '" + overlayUrl + "' -> '" + url + "'");
+        detach();
+        attach();
     }
 
     @Override
@@ -197,6 +241,10 @@ public class HomeWatcherService extends AccessibilityService {
     @Override
     public void onDestroy() {
         if (sInstance == this) sInstance = null;
+        if (netMonitor != null) {
+            netMonitor.stop();
+            netMonitor = null;
+        }
         if (handler != null) handler.removeCallbacks(scanRunnable);
         detach();
         super.onDestroy();

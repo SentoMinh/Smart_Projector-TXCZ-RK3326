@@ -17,7 +17,7 @@ public final class RemoteServerManager {
             server = new RemoteHttpServer(context.getApplicationContext(), NetInfo.PORT);
             server.start();
             KeyInjector.ensureDaemonAsync(context.getApplicationContext());
-            Log.i(TAG, "remote server started on port " + NetInfo.PORT + " url=" + NetInfo.remoteUrl());
+            Log.i(TAG, "remote server started on port " + NetInfo.PORT + " url=" + NetInfo.remoteUrl(context.getApplicationContext()));
         } catch (Exception e) {
             server = null;
             Log.e(TAG, "remote server failed to start", e);

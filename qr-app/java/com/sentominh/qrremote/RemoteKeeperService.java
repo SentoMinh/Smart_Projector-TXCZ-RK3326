@@ -13,6 +13,10 @@ import android.util.Log;
 public class RemoteKeeperService extends Service {
     private static final String TAG = "ProjRemote";
     private static final String CHANNEL = "remote_keeper";
+    private static final int NOTIFY_ID = 2;
+
+    private NetMonitor netMonitor;
+    private String shownUrl = "";
 
     @Override
     public void onCreate() {
@@ -24,22 +28,49 @@ public class RemoteKeeperService extends Service {
             NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
             if (nm != null) nm.createNotificationChannel(ch);
         }
+        shownUrl = NetInfo.remoteUrl(this);
+        startForeground(NOTIFY_ID, buildNotification(shownUrl));
+        RemoteServerManager.start(getApplicationContext());
+        netMonitor = new NetMonitor(this, this::refreshNotification);
+        netMonitor.start();
+        Log.i(TAG, "keeper service started url=" + shownUrl);
+    }
+
+    private Notification buildNotification(String url) {
+        String text = url.isEmpty() ? "Waiting for Wi-Fi / network" : url;
         Notification.Builder nb = Build.VERSION.SDK_INT >= 26
                 ? new Notification.Builder(this, CHANNEL)
                 : new Notification.Builder(this);
         nb.setSmallIcon(android.R.drawable.stat_sys_upload_done)
                 .setContentTitle("Projector remote ready")
-                .setContentText(NetInfo.remoteUrl())
+                .setContentText(text)
                 .setOngoing(true);
-        startForeground(2, nb.build());
-        RemoteServerManager.start(getApplicationContext());
-        Log.i(TAG, "keeper service started url=" + NetInfo.remoteUrl());
+        return nb.build();
+    }
+
+    /** Keep the persistent notification in sync when Wi-Fi / IP changes. */
+    private void refreshNotification() {
+        String url = NetInfo.remoteUrl(this);
+        if (url.equals(shownUrl)) return;
+        shownUrl = url;
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (nm != null) nm.notify(NOTIFY_ID, buildNotification(url));
+        Log.i(TAG, url.isEmpty() ? "network lost, waiting for Wi-Fi" : "network changed, url=" + url);
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         RemoteServerManager.start(getApplicationContext());
         return START_STICKY;
+    }
+
+    @Override
+    public void onDestroy() {
+        if (netMonitor != null) {
+            netMonitor.stop();
+            netMonitor = null;
+        }
+        super.onDestroy();
     }
 
     @Override

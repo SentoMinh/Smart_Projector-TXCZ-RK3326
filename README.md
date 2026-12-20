@@ -246,6 +246,14 @@ real time to what is on the projector screen:
   `Search mode`, `Browser`, `Settings`, `System`, `App`) and an amber dot when a text field
   is ready.
 
+**Moved to another location / different Wi-Fi?** Nothing to reconfigure. The app
+re-detects the network automatically: the QR overlay re-renders with the new projector IP
+(or shows a "No Wi-Fi" card while offline), the persistent notification updates, and the
+HTTP server keeps listening on all interfaces. Only the LAN matters — **no internet
+connection is required**. Join the new network on the projector (Settings → Network), then
+rescan the QR with the phone. Guest Wi-Fi / AP isolation that blocks device-to-device
+traffic still blocks every remote.
+
 **How it works:** the app runs an HTTP server on port 8090 (UI in `qr-app/assets/index.html`,
 designed with Codex). A foreground service keeps it alive across reboots (BootReceiver). Key
 events go through a tiny helper process started via the projector's own adbd

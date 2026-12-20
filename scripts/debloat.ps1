@@ -17,7 +17,7 @@
 
 param(
   [string]$Device = $env:ADB_DEVICE,
-  [string]$Adb = "adb",
+  [string]$Adb = $(if ($env:ADB_PATH) { $env:ADB_PATH } else { "adb" }),
   [ValidateSet("1","2","launcher","print","restore","list")]
   [string]$Batch = "1"
 )

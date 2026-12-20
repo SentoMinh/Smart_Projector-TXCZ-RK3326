@@ -199,6 +199,7 @@ adb shell setprop persist.sys.timezone Asia/Ho_Chi_Minh
 - 电源（短按；长按 = 电源菜单）、音量 +/−、静音、媒体 上一曲/播放暂停/下一曲
 - 应用快捷方式：Projectivy、SmartTube、YouTube TV、Netflix、Disney+、Prime Video、VLC、Moonlight、Aurora Store、Chrome、设置
 - 在投影仪上输入文字、在 Chrome 中打开链接
+- **实时自适应界面：** 手机页面每 1.2 秒轮询 `/api/context` — 打开媒体应用（SmartTube、YouTube TV、Netflix、Disney+、Prime、VLC、Moonlight）时隐藏应用网格并将搜索/输入框移到顶部，检测到可编辑输入框（如 SmartTube 搜索）时高亮显示 "Search / type in <app>" 并用 `ACTION_SET_TEXT` 直接写入（支持中文/Unicode）；出现对话框（Allow/Deny、OK/Cancel、关机确认等）时在上方显示 **"Action on projector"** 卡片，点击即通过 `POST /api/click` 直接点击对应按钮；标题下方的状态条显示当前前台应用与模式。
 
 二维码仅在 Projectivy 主屏幕显示，不拦截触摸，按当前 IP 动态生成，重启后自动恢复（AccessibilityService + `SYSTEM_ALERT_WINDOW` + 前台服务）。按键通过 `app_process`（shell 权限）辅助进程调用 `InputManager.injectInputEvent` 注入，Home/Back/Power 与真实遥控一致。**电脑可以关机。** 使用 `setup.bat` 或 `adb install -r qr-app/PhoneRemoteQR.apk` 安装。完整说明见 [`remote/README.md`](remote/README.md)。
 

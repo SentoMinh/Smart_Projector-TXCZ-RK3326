@@ -199,6 +199,7 @@ Egy kis alkalmazás (`com.sentominh.qrremote`, „Projector Remote”) **magán 
 - Power (koppintás; hosszan = bekapcsolási menü), hangerő +/−, némítás, média előző/lejátszás/következő
 - App gyorsgombok: Projectivy, SmartTube, YouTube TV, Netflix, Disney+, Prime Video, VLC, Moonlight, Aurora Store, Chrome, Settings
 - Szövegbevitel a kivetítőn, link megnyitása Chrome-ban
+- **Adaptív, élő kontextus:** a telefon oldal 1,2 másodpercenként lekéri a `/api/context` végpontot — média appokban (SmartTube, YouTube TV, Netflix, Disney+, Prime, VLC, Moonlight) az apprács eltűnik, a kereső/szövegbevitel a tetejére kerül, és ha szerkeszthető mező van (pl. SmartTube keresés), „Search / type in <app>" felirattal kiemelődik (a szöveget `ACTION_SET_TEXT`-tel írja be, ékezetekkel is); párbeszédablaknál (Allow/Deny, OK/Cancel, kikapcsolási kérdés…) egy **„Action on projector"** kártya jeleníti meg a felismert gombokat, amelyekre koppintva `POST /api/click` közvetlenül az adott gombot nyomja meg; a fejléc alatti sáv mutatja az aktív alkalmazást és profilt.
 
 A QR csak a Projectivy főképernyőn látszik, nem fogad érintést, a saját IP-jéből generálódik, és újraindítás után automatikusan visszatér (AccessibilityService + `SYSTEM_ALERT_WINDOW` + előtér-szolgáltatás). A gombok egy `app_process` segéden (shell uid) keresztül `InputManager.injectInputEvent`-tel mennek, így a Home/Back/Power is úgy működik, mint a valódi távirányítón. **A PC kikapcsolható.** Telepítés: `setup.bat` vagy `adb install -r qr-app/PhoneRemoteQR.apk`. Részletek: [`remote/README.md`](remote/README.md).
 

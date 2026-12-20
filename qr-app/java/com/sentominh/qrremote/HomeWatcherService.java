@@ -7,6 +7,8 @@ import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
@@ -23,11 +25,13 @@ import java.util.EnumMap;
 import java.util.Map;
 
 /**
- * Accessibility service that watches foreground window changes.
- * - When the Projectivy launcher is in front it draws the phone-remote QR code in the
- *   top-right corner. The QR encodes http://<projector-ip>:8090/ (served by this app).
- * - When any other app opens it removes the overlay.
- * - Also makes sure the direct remote HTTP server is running.
+ * Accessibility service:
+ *  - QR overlay: when the Projectivy launcher is in front, draws the phone-remote QR code
+ *    (http://<projector-ip>:8090/, served by this app) in the top-right corner; removes it
+ *    in every other app.
+ *  - Live context: forwards foreground app changes and (throttled) window-content scans to
+ *    ContextState, which exposes text fields and dialog buttons to the phone remote.
+ *  - Makes sure the direct remote HTTP server is running.
  */
 public class HomeWatcherService extends AccessibilityService {
     private static final String TAG = "ProjRemote";
@@ -35,37 +39,79 @@ public class HomeWatcherService extends AccessibilityService {
     private static final String PREFS = "qr";
     private static final String KEY_LAST = "last_pkg";
 
+    private static volatile HomeWatcherService sInstance;
+
     private WindowManager wm;
     private View overlay;
     private SharedPreferences prefs;
+    private Handler handler;
+    private final Runnable scanRunnable = this::runScan;
+
+    private void runScan() {
+        try {
+            ContextState.scan(this);
+        } catch (Exception e) {
+            Log.e(TAG, "context scan failed", e);
+        }
+    }
+
+    public static HomeWatcherService getInstance() {
+        return sInstance;
+    }
 
     @Override
     protected void onServiceConnected() {
         super.onServiceConnected();
+        sInstance = this;
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        handler = new Handler(Looper.getMainLooper());
         RemoteServerManager.start(getApplicationContext());
         Log.i(TAG, "accessibility service connected, url=" + NetInfo.remoteUrl());
-        if (HOME_PKG.equals(prefs.getString(KEY_LAST, ""))) {
+        String lastPkg = prefs.getString(KEY_LAST, "");
+        if (!lastPkg.isEmpty() && !lastPkg.equals(getPackageName())) {
+            ContextState.setForeground(lastPkg, "");
+        }
+        if (HOME_PKG.equals(lastPkg)) {
             attach();
         }
+        scheduleScan();
+    }
+
+    private void scheduleScan() {
+        if (handler == null) handler = new Handler(Looper.getMainLooper());
+        handler.removeCallbacks(scanRunnable);
+        handler.postDelayed(scanRunnable, 220);
     }
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
-        if (event == null || event.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
-        CharSequence pkg = event.getPackageName();
-        if (pkg == null) return;
-        String p = pkg.toString();
-        // ignore our own window and system transient windows (volume slider, toasts...)
-        if (p.equals(getPackageName()) || p.equals("com.android.systemui")) return;
-        if (prefs == null) prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
-        prefs.edit().putString(KEY_LAST, p).apply();
-        if (HOME_PKG.equals(p)) {
-            RemoteServerManager.start(getApplicationContext());
-            attach();
-        } else {
-            detach();
+        if (event == null) return;
+        int type = event.getEventType();
+        CharSequence pkgCs = event.getPackageName();
+        String p = pkgCs == null ? "" : pkgCs.toString();
+
+        if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            // ignore our own windows for both QR and foreground context
+            if (!p.isEmpty() && !p.equals(getPackageName())) {
+                String cls = event.getClassName() == null ? "" : event.getClassName().toString();
+                if (!p.equals("com.android.systemui")) {
+                    ContextState.setForeground(p, cls);
+                }
+                if (prefs == null) prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+                if (!p.equals("com.android.systemui")) {
+                    prefs.edit().putString(KEY_LAST, p).apply();
+                    if (HOME_PKG.equals(p)) {
+                        RemoteServerManager.start(getApplicationContext());
+                        attach();
+                    } else {
+                        detach();
+                    }
+                }
+            }
+            scheduleScan();
+        } else if (type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
+            if (!p.equals(getPackageName())) scheduleScan();
         }
     }
 
@@ -150,6 +196,8 @@ public class HomeWatcherService extends AccessibilityService {
 
     @Override
     public void onDestroy() {
+        if (sInstance == this) sInstance = null;
+        if (handler != null) handler.removeCallbacks(scanRunnable);
         detach();
         super.onDestroy();
     }

@@ -99,6 +99,33 @@ CH Play/Netflix keep working.
 - The projector's platform certificate is not a public AOSP test key
   (SHA-1 `41:79:1C:…`), so a system-UID app was not possible; local-adbd route was used.
 
+## Adaptive phone UI from live projector context (final APK, 279,068 bytes)
+
+The accessibility service now has `canRetrieveWindowContent=true`, listens to
+`typeWindowStateChanged|typeWindowContentChanged` and (throttled) scans the visible window
+tree into `ContextState`, exposed as `GET /api/context`. Measured on the unit:
+
+- Projectivy home: `{"pkg":"com.spocky.projengmenu","app":"Projectivy home","profile":"home","editable":false,"dialog":[]}`.
+- SmartTube browse: `profile:"media"`; after `SEARCH` key → class `…SearchTagsActivity`,
+  `editable:true`, hint `"Search"`; `POST /api/text {"text":"cats"}` → `{"ok":true,"out":"a11y"}`
+  and the context hint updated to `"cats"` (set directly with `ACTION_SET_TEXT`, no adb).
+- Chrome: `profile:"browser"`, `editable:true`, hint is the current address-bar text.
+- Long-press POWER (`{"key":"POWER","long":1}`): the system power dialog is detected as
+  `{"pkg":"android","cls":"android.app.AlertDialog","dialog":["OK"]}`; dismiss with BACK.
+- `POST /api/click {"label":"Settings"}` on Projectivy home → `{"ok":true,"out":"a11y-click"}`,
+  class changed to `…settings.SettingsActivity`, BACK returned to `MainActivity`.
+- Playwright mock-API test of the phone page: media profile → apps grid hidden, search box
+  moved above the D-pad, label "Search / type in SmartTube", text POST sent; dialog
+  `["Allow","Deny"]` → "Action on projector" card with 2 tappable buttons, tap sends
+  `POST /api/click {"label":"Allow"}`; home profile → grid restored, dialog card hidden,
+  0 JS errors.
+- Install quirk: after `adb install -r` the system kept the old accessibility binding
+  (capability `canRetrieveWindowContent` not active, empty context) until the device was
+  rebooted. A reboot also proved the new config binds on boot.
+- Limits: only apps exposing accessibility nodes are visible (SmartTube, Chrome, dialogs
+  work); SurfaceView/canvas-drawn screens (Moonlight stream, some players) expose no nodes —
+  those still get app/profile detection but no per-button context.
+
 ## Known quirks
 
 - `screencap` on this ROM always returned a 0-byte PNG (`/data/local/tmp/s.png` empty),

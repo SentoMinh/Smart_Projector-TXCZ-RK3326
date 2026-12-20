@@ -199,6 +199,7 @@ Một ứng dụng nhỏ (`com.sentominh.qrremote`, "Projector Remote") chạy *
 - Nguồn (nhấn; giữ = menu nguồn), Âm lượng +/−, Mute, media Trước/Phát-Tạm dừng/Sau
 - Phím tắt ứng dụng: Projectivy, SmartTube, YouTube TV, Netflix, Disney+, Prime Video, VLC, Moonlight, Aurora Store, Chrome, Settings
 - Gõ chữ lên máy chiếu, mở liên kết trong Chrome
+- **UI thích ứng theo ngữ cảnh:** trang điện thoại hỏi `/api/context` mỗi 1,2 giây — khi mở ứng dụng media (SmartTube, YouTube TV, Netflix, Disney+, Prime, VLC, Moonlight) lưới ứng dụng ẩn đi và ô tìm kiếm/nhập chữ được đưa lên trên, tự đánh dấu "Search / type in <app>" khi phát hiện ô nhập liệu (đặt chữ trực tiếp bằng `ACTION_SET_TEXT`, hỗ trợ tiếng Việt có dấu); khi có hộp thoại (Allow/Deny, OK/Cancel, hộp thoại nguồn…) thẻ **"Action on projector"** hiện các nút lớn để bấm thẳng vào nút đó bằng `POST /api/click`; thanh ngữ cảnh dưới tiêu đề hiển thị ứng dụng đang mở.
 
 Mã QR chỉ hiện khi Projectivy đang mở, không chặn cảm ứng, tự tạo lại theo IP hiện tại và tự hoạt động lại sau khi khởi động lại (AccessibilityService + quyền `SYSTEM_ALERT_WINDOW` + dịch vụ nền). Điều khiển phím đi qua một tiến trình trợ giúp nhỏ chạy bằng `app_process` (uid shell) gọi `InputManager.injectInputEvent`, nên Home/Back/Power hoạt động như phím thật. **PC có thể tắt.** Cài đặt nhanh bằng `setup.bat` hoặc `adb install -r qr-app/PhoneRemoteQR.apk`. Hướng dẫn đầy đủ: [`remote/README.md`](remote/README.md).
 

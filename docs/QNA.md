@@ -65,6 +65,17 @@ app `com.sentominh.qrremote`) and injects keys through a small helper started vi
 projector's own adbd. The PC is only needed to install the APK over ADB. The older
 `remote/remote_server.py` PC relay is kept as an optional fallback.
 
+### Can the remote adapt to what is on the projector screen? Is that possible?
+Yes. The remote's accessibility service reads the visible window tree
+(`canRetrieveWindowContent=true`) and publishes `GET /api/context` with the foreground
+app, whether an editable text field is present and which dialog buttons are showing. The
+phone page polls it every 1.2 s: media apps hide the app grid and move the search box to
+the top, a detected text field is highlighted and filled directly via `ACTION_SET_TEXT`
+(unicode works), and any detected dialog (`Allow/Deny`, `OK/Cancel`, the power-off prompt…)
+appears as big buttons that click that exact node via `POST /api/click`.
+Limitation: screens drawn only to a Surface/canvas (e.g. a Moonlight stream) expose no
+accessibility nodes, so those still get app-level adaptation only.
+
 ### Credits
 Created by **Sento Minh** (2026).
 All third-party apps and tools belong to their respective authors:

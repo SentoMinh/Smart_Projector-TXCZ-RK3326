@@ -206,7 +206,7 @@
       background:
         radial-gradient(circle, #142122 0 27%, transparent 28%),
         radial-gradient(circle, #2c3b3d 0 64%, #293637 65% 68%, #243032 69% 71%, transparent 72%);
-      box-shadow: inset 0 0 0 1px #bdeae331, inset 0 2px 5px #ffffff18, 0 5px 13px #00000054;
+      box-shadow: inset 0 0 0 1px #bdeae331, inset 0 2px 5px #defef51a, 0 5px 13px #00000054;
     }
     .pad button {
       padding: 0;
@@ -221,9 +221,9 @@
     .pad .left { grid-area: 2 / 1; border-radius: 48% 13px 13px 48%; }
     .pad .right { grid-area: 2 / 3; border-radius: 13px 48% 48% 13px; }
     .pad .down { grid-area: 3 / 2; border-radius: 13px 13px 48% 48%; }
-    .pad .left .icon { transform: rotate(-90deg); }
-    .pad .right .icon { transform: rotate(90deg); }
-    .pad .down .icon { transform: rotate(180deg); }
+    .pad .left .icon { rotate: -90deg; }
+    .pad .right .icon { rotate: 90deg; }
+    .pad .down .icon { rotate: 180deg; }
     .pad .ok {
       grid-area: 2 / 2;
       border-radius: 50%;
@@ -342,6 +342,91 @@
     #toast.visible { opacity: 1; transform: translateY(0); }
     #toast[data-error="true"] { color: #ffe0bb; background: #3d2e25; border-color: #f0bf8561; }
 
+    [hidden] { display: none !important; }
+    main { display: flex; flex-direction: column; }
+    .remote { order: 1; }
+    .apps { order: 2; margin-block: 19px 17px; }
+    .send-panel { order: 3; }
+
+    .context-bar {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      margin: 0 0 14px;
+      padding: 9px 11px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: #192325cc;
+      color: var(--muted);
+      font-size: .8125rem;
+      line-height: 1.25;
+    }
+    .context-bar strong { color: var(--ink); font-weight: 700; }
+    .context-dot {
+      width: 8px;
+      height: 8px;
+      flex: none;
+      border-radius: 50%;
+      background: var(--teal);
+      box-shadow: 0 0 0 3px #94dece26;
+    }
+    .context-bar[data-editable="true"] .context-dot { background: var(--amber); box-shadow: 0 0 0 3px #f0bf8526; }
+    .ctx-tag {
+      margin-left: auto;
+      flex: none;
+      padding: 3px 8px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: var(--muted);
+      font-size: .625rem;
+      font-weight: 650;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .context-bar[data-editable="true"] .ctx-tag { color: var(--amber); border-color: #f0bf8540; }
+
+    .dialog-card {
+      margin: 0 0 14px;
+      padding: 13px;
+      border: 1px solid #f0bf8545;
+      border-radius: 19px;
+      background: linear-gradient(155deg, #36291f, #221e1c 76%);
+      box-shadow: inset 0 1px #ffffff0c, 0 12px 28px #0000003a;
+    }
+    .dialog-card h2 { margin: 0 0 3px 1px; color: #ffe4c4; }
+    .dialog-card p { margin: 0 0 11px 1px; color: #cbb69f; font-size: .8125rem; }
+    .dialog-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .dialog-actions button {
+      min-height: 58px;
+      color: #ffe9cf;
+      background: linear-gradient(150deg, #45331f, #2b2320);
+      border-color: #f0bf8547;
+      font-size: .9375rem;
+    }
+    .dialog-actions button:active { background: #5b4327; }
+    .dialog-actions button:only-child { grid-column: 1 / -1; }
+
+    .send-panel { transition: border-color 180ms, box-shadow 180ms; }
+    .send-panel.context-search {
+      border-color: #f0bf8566;
+      box-shadow: 0 0 0 1px #f0bf852e, 0 12px 30px #00000030;
+    }
+    .send-panel.context-search label { color: var(--amber); }
+    .send-panel.context-search form[data-send="text"] input { border-color: #f0bf855c; }
+
+    body[data-profile="media"] .send-panel { order: 1; margin-bottom: 14px; border-color: #94dece45; }
+    body[data-profile="media"] .remote { order: 2; }
+    body[data-profile="media"] .apps { display: none; }
+    body[data-profile="media"] .send-panel form[data-send="url"] { display: none; }
+    body[data-profile="media"] .send-panel.context-search label { color: var(--teal); }
+    body[data-profile="media"] .send-panel.context-search {
+      border-color: #94dece73;
+      box-shadow: 0 0 0 1px #94dece30, 0 12px 30px #00000030;
+    }
+    body[data-profile="browser"] .send-panel form[data-send="url"] input { border-color: #94dece5c; }
+    body[data-profile="browser"] .send-panel form[data-send="url"] label { color: var(--teal); }
+
     @media (max-width: 405px) { :root { --edge: 14px; } }
     @media (max-width: 359px) {
       h1 { font-size: 1.1875rem; }
@@ -353,7 +438,6 @@
       .pad { max-width: 194px; margin-bottom: 3px; }
       .utility, .volume { grid-template-columns: repeat(3, minmax(56px, 1fr)); }
       .volume .mute { border-block-color: transparent; border-inline-color: #ffffff18; }
-      .media .play { gap: 5px; font-size: .75rem; white-space: nowrap; }
       .app-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     }
     @media (min-width: 600px) {
@@ -405,6 +489,18 @@
       </div>
       <span id="status" role="status" data-state="connecting">Connecting</span>
     </header>
+
+    <div class="context-bar" id="context-bar" data-editable="false" aria-live="polite">
+      <span class="context-dot" aria-hidden="true"></span>
+      <span id="context-text"><strong id="context-app">Checking projector…</strong><span id="context-note"></span></span>
+      <span class="ctx-tag" id="context-tag">Live</span>
+    </div>
+
+    <section class="dialog-card" id="dialog-card" aria-labelledby="dialog-title" hidden>
+      <h2 id="dialog-title">Action on projector</h2>
+      <p id="dialog-desc">A dialog is waiting — tap a button to press it on the projector.</p>
+      <div class="dialog-actions" id="dialog-actions"></div>
+    </section>
 
     <main>
       <section class="remote" aria-label="Remote controls">
@@ -657,6 +753,82 @@
           if (success && input.value === original) input.value = '';
         });
       });
+
+      // ---------- live context: foreground app, editable field, dialog buttons ----------
+      const ctxApp = document.getElementById('context-app');
+      const ctxNote = document.getElementById('context-note');
+      const ctxBar = document.getElementById('context-bar');
+      const ctxTag = document.getElementById('context-tag');
+      const dialogCard = document.getElementById('dialog-card');
+      const dialogActions = document.getElementById('dialog-actions');
+      const dialogDesc = document.getElementById('dialog-desc');
+      const sendPanel = document.querySelector('.send-panel');
+      const textForm = document.querySelector('form[data-send="text"]');
+      const textLabel = textForm.querySelector('label');
+      const textInput = textForm.querySelector('input');
+      const PROFILE_TAG = { home: 'Home', media: 'Search mode', browser: 'Browser', settings: 'Settings', system: 'System', other: 'App' };
+      let lastDialogKey = '';
+      let lastProfile = '';
+      let lastEditable = null;
+
+      function renderDialog(labels) {
+        const key = JSON.stringify(labels);
+        if (key === lastDialogKey) return;
+        lastDialogKey = key;
+        dialogActions.replaceChildren();
+        if (!labels.length) {
+          dialogCard.hidden = true;
+          return;
+        }
+        dialogDesc.textContent = labels.length > 1
+          ? 'A dialog is waiting — tap the button you want on the projector.'
+          : 'A prompt is waiting on the projector — tap to press it.';
+        for (const label of labels) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.textContent = label;
+          b.addEventListener('click', () => {
+            send('click', { label }, 'Pressed ' + label);
+          });
+          dialogActions.appendChild(b);
+        }
+        dialogCard.hidden = false;
+      }
+
+      async function pollContext() {
+        let data = null;
+        try {
+          data = await request('context', { method: 'GET', cache: 'no-store' }, 2600);
+        } catch {
+          // keep the previous context while the projector is busy
+        }
+        if (!data || data.ok !== true) return;
+        const profile = data.profile || 'other';
+        const app = data.app || 'Unknown';
+        const editable = !!data.editable;
+        document.body.dataset.profile = profile;
+        if (ctxApp.textContent !== app) ctxApp.textContent = app;
+        const note = editable ? ' · text field ready' : '';
+        if (ctxNote.textContent !== note) ctxNote.textContent = note;
+        ctxBar.dataset.editable = String(editable);
+        const tag = PROFILE_TAG[profile] || 'App';
+        if (ctxTag.textContent !== tag) ctxTag.textContent = tag;
+        if (profile !== lastProfile || editable !== lastEditable) {
+          lastProfile = profile;
+          lastEditable = editable;
+          sendPanel.classList.toggle('context-search', editable);
+          textLabel.textContent = profile === 'media' && editable
+            ? 'Search / type in ' + app
+            : 'Type text';
+          textInput.placeholder = editable
+            ? 'Type into the field on the projector…'
+            : 'Search or type on TV';
+        }
+        renderDialog(Array.isArray(data.dialog) ? data.dialog : []);
+      }
+
+      pollContext();
+      setInterval(() => { if (!document.hidden) pollContext(); }, 1200);
 
       pollStatus();
       setInterval(pollStatus, STATUS_INTERVAL);

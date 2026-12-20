@@ -150,6 +150,8 @@ public class RemoteHttpServer extends Thread {
                     respond(out, 200, "application/json; charset=utf-8", json.getBytes(StandardCharsets.UTF_8));
                 } else if (path.equals("/api/apps")) {
                     respond(out, 200, "application/json; charset=utf-8", appsJson().getBytes(StandardCharsets.UTF_8));
+                } else if (path.equals("/api/context")) {
+                    respond(out, 200, "application/json; charset=utf-8", ContextState.snapshotJson().getBytes(StandardCharsets.UTF_8));
                 } else {
                     respond(out, 404, "application/json; charset=utf-8", "{\"error\":\"not found\"}".getBytes(StandardCharsets.UTF_8));
                 }
@@ -166,6 +168,8 @@ public class RemoteHttpServer extends Thread {
                     json = handleText(params);
                 } else if (path.equals("/api/url")) {
                     json = handleUrl(params);
+                } else if (path.equals("/api/click")) {
+                    json = handleClick(params);
                 } else {
                     json = "{\"ok\":false,\"out\":\"not found\"}";
                 }
@@ -237,12 +241,28 @@ public class RemoteHttpServer extends Thread {
         String text = params.get("text");
         if (text == null) return result(false, "empty text");
         text = text.trim();
+        if (text.isEmpty()) return result(false, "empty text");
+        if (text.length() > 200) text = text.substring(0, 200);
+        // 1) direct accessibility ACTION_SET_TEXT - fast, supports unicode, no keyboard needed
+        HomeWatcherService svc = HomeWatcherService.getInstance();
+        if (svc != null && ContextState.setText(svc, text)) {
+            return result(true, "a11y");
+        }
+        // 2) fallback: adb shell input text (ASCII letters/digits + simple punctuation)
         String safe = text.replaceAll("[^A-Za-z0-9 .,_:/@#?&=+\\-]", "");
-        if (safe.isEmpty()) return result(false, "only ASCII letters, digits and simple punctuation are supported");
-        if (safe.length() > 200) safe = safe.substring(0, 200);
+        if (safe.isEmpty()) return result(false, "field not editable and text has unsupported characters");
         String payload = safe.replace(" ", "%s");
         String out = LocalAdb.exec("input text " + payload);
-        return result(out != null, out != null ? "ok" : "adb failed");
+        return result(out != null, out != null ? "adb" : "adb failed");
+    }
+
+    private String handleClick(Map<String, String> params) {
+        String label = params.get("label");
+        if (label == null || label.trim().isEmpty()) return result(false, "missing label");
+        HomeWatcherService svc = HomeWatcherService.getInstance();
+        if (svc == null) return result(false, "accessibility service not connected");
+        boolean ok = ContextState.click(svc, label.trim());
+        return result(ok, ok ? "a11y-click" : "button not found");
     }
 
     private String handleUrl(Map<String, String> params) {
@@ -387,7 +407,7 @@ public class RemoteHttpServer extends Thread {
         return sb.toString();
     }
 
-    private static String jsonEsc(String s) {
+    static String jsonEsc(String s) {
         if (s == null) return "";
         StringBuilder sb = new StringBuilder();
         for (char c : s.toCharArray()) {

@@ -233,6 +233,19 @@ screen**. Scan it with your phone camera (same Wi-Fi) → the phone browser open
 - App shortcuts: Projectivy, SmartTube, YouTube TV, Netflix, Disney+, Prime Video, VLC, Moonlight, Aurora Store, Chrome, Settings
 - Type text on the projector, open a link in Chrome
 
+**Adaptive live context:** the phone page polls `/api/context` every 1.2 s and adapts in
+real time to what is on the projector screen:
+- **Media apps** (SmartTube, YouTube TV, Netflix, Disney+, Prime Video, VLC, Moonlight):
+  the apps grid hides and the **search/type box moves to the top**; when an editable field
+  is detected (e.g. SmartTube search) the box lights up as "Search / type in SmartTube" and
+  text is set with accessibility `ACTION_SET_TEXT` (unicode works, no keyboard relay).
+- **Dialogs** (e.g. "Allow / Deny", "OK / Cancel", the power dialog "Do you want to shut
+  down? OK"): an **"Action on projector"** card shows big buttons for the detected dialog
+  labels; tapping one performs `ACTION_CLICK` on that exact button via `POST /api/click`.
+- A **context bar** under the header shows the foreground app + profile (`Home`,
+  `Search mode`, `Browser`, `Settings`, `System`, `App`) and an amber dot when a text field
+  is ready.
+
 **How it works:** the app runs an HTTP server on port 8090 (UI in `qr-app/assets/index.html`,
 designed with Codex). A foreground service keeps it alive across reboots (BootReceiver). Key
 events go through a tiny helper process started via the projector's own adbd

@@ -59,6 +59,39 @@ and haptic/toast feedback.
   Moonlight, Aurora Store, Chrome, Settings
 - **Type text** on the projector, **open a link** in Chrome
 
+### Adaptive UI — live context from the projector screen
+
+The accessibility service (`canRetrieveWindowContent=true`, events
+`typeWindowStateChanged|typeWindowContentChanged`, flag `flagRetrieveInteractiveWindows`)
+scans the window tree (throttled to ~3 scans/sec) and publishes a live context at
+`GET /api/context`:
+
+```json
+{"ok":true,"pkg":"org.smarttube.stable","cls":"...SearchTagsActivity","app":"SmartTube",
+ "profile":"media","editable":true,"hint":"cats","dialog":[],"updatedAt":1797795308589}
+```
+
+- The phone page polls `/api/context` every 1.2 s and adapts in real time:
+  - **Context bar** under the header shows the foreground app / profile tag
+    (`Home`, `Search mode`, `Browser`, `Settings`, `System`, `App`) and lights amber when an
+    editable text field is detected.
+  - **Media apps** (SmartTube, YouTube TV, Netflix, Disney+, Prime Video, VLC, Moonlight):
+    the apps grid is hidden and the **text/search box moves to the top**; when an input
+    field exists (e.g. SmartTube search screen) the box is highlighted, labelled
+    "Search / type in <app>" and its text is set directly on the projector with
+    `AccessibilityNodeInfo.ACTION_SET_TEXT` — works for unicode too, no phone keyboard
+    relay or `input text` needed. Typing `SEARCH` key (phone doesn't show it; use Info/D-pad
+    or open search in the app) opens the field.
+  - **Browser (Chrome):** link field is highlighted (and `/api/context` even reports the
+    current address-bar text as `hint`).
+  - **Dialogs (`dialog: ["OK"]`, `["Allow","Deny"]` ...):** a prominent **"Action on
+    projector"** card appears above the remote with one big button per detected button;
+    tapping it performs `ACTION_CLICK` on that exact node via `POST /api/click` — no D-pad
+    guessing. Detected for system/permission dialogs (package/system window) and app dialogs
+    with two+ strong labels (OK/Cancel, Yes/No, Allow/Deny, Wait/Close app, …).
+- Context scanning is also what makes the projector's own dialogs (e.g. the long-press power
+  dialog "Do you want to shut down? OK") show up on the phone.
+
 ## API (on the projector, port 8090)
 
 | Endpoint | Body (JSON or form) | Action |
@@ -67,7 +100,9 @@ and haptic/toast feedback.
 | `GET /api/status` | – | `{"ok":true,"device":"direct","ip":"…","port":8090,"url":"…"}` |
 | `POST /api/key` | `{"key":"HOME"}` (names: `UP DOWN LEFT RIGHT OK BACK HOME MENU INFO RECENTS POWER VOL_UP VOL_DOWN MUTE PLAY_PAUSE NEXT PREV STOP SEARCH ENTER DEL NOTIFICATION SETTINGS`, digits `0`-`9`; `"long":1` for long-press) | injects the key via the KeyInjector daemon (fallback: `input keyevent`) |
 | `POST /api/app` | `{"name":"smarttube"}` or `{"pkg":"..."}` | `startActivity` of the launch intent, fallback `monkey -p` via local adb |
-| `POST /api/text` | `{"text":"hello world"}` | `input text` via local adb (ASCII letters/digits + simple punctuation) |
+| `POST /api/text` | `{"text":"hello world"}` | sets the focused/first editable field via accessibility `ACTION_SET_TEXT` (unicode OK); falls back to `input text` (ASCII) |
+| `POST /api/click` | `{"label":"Allow"}` | clicks the visible clickable node with that label/content-desc via `ACTION_CLICK` (exact match first, then contains) |
+| `GET /api/context` | – | live foreground app, profile, editable field + hint, detected dialog button labels |
 | `POST /api/url` | `{"url":"https://..."}` | opens the link (Chrome) |
 
 Key events are injected into `com.android.input` through `InputManager`; this is why
@@ -86,6 +121,14 @@ powershell -ExecutionPolicy Bypass -File qr-app\build.ps1 -BuildTools <build-too
 
 - `HomeWatcherService` builds the QR bitmap at runtime with ZXing from
   `http://<current LAN IP>:8090/` (no hardcoded IP or PNG needed).
+- The accessibility service needs `canRetrieveWindowContent=true` for context detection. If
+  you update the APK and `/api/context` stays empty or `dialog` never appears, reboot the
+  projector once so the system binds the new service config (on the test unit toggling the
+  service alone was not enough after an in-place `adb install -r`).
+- JSON `dialog` labels come from clickable/short text nodes matching a curated list (OK,
+  Cancel, Yes, No, Allow, Deny, Accept, Decline, Wait, Close app, Try again, Power off,
+  Restart, Screenshot, …); system/permission windows accept one match, normal apps need two
+  strong matches to avoid false positives.
 - The QR overlay is non-focusable and non-touchable; it appears only while Projectivy is
   in front and disappears in other apps.
 - `MainActivity` is an info screen (with links to accessibility/overlay settings). Tip:

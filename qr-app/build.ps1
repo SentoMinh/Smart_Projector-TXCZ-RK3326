@@ -38,8 +38,11 @@ New-Item -ItemType Directory -Force -Path out\dex | Out-Null
 
 $src = @(Get-ChildItem java,out\gen -Recurse -Filter *.java | ForEach-Object { $_.FullName })
 & javac -encoding UTF-8 --release 8 -cp "$AndroidJar;$zxing" -d out\classes @src
+if ($LASTEXITCODE -ne 0) { throw "javac failed" }
 & jar cf out\classes.jar -C out\classes .
+if ($LASTEXITCODE -ne 0) { throw "jar failed" }
 & "$BuildTools\d8.bat" --release --lib $AndroidJar --output out\dex out\classes.jar $zxing
+if ($LASTEXITCODE -ne 0) { throw "d8 failed" }
 
 Copy-Item out\base.apk out\app-unsigned.apk
 python -c "import zipfile; z=zipfile.ZipFile(r'out\app-unsigned.apk','a',zipfile.ZIP_DEFLATED); z.write(r'out\dex\classes.dex','classes.dex'); z.close()"

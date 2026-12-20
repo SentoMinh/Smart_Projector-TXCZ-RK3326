@@ -17,6 +17,11 @@ remote/remote.log
 remote/qr.png
 qr-app/res/drawable-nodpi/qr.png
 qr-app/out/
+qr-app/libs/
+qr-app/debug.keystore
+
+# keep the prebuilt direct remote APK
+!qr-app/PhoneRemoteQR.apk
 
 # qr-app signing keystore created by build.ps1
 qr-app/debug.keystore

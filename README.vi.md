@@ -30,13 +30,13 @@ Nháy đúp **`setup.bat`** ở thư mục gốc repo và chỉ cần nhập **�
 1. Tìm ADB (`platform-tools\adb.exe` cạnh repo, trên PATH, hoặc tự tải Android platform-tools).
 2. Chạy `adb connect <ip>:5555` và chờ máy chiếu phản hồi (`device`).
 3. Lưu baseline (`baseline\`), áp dụng cài đặt (cho cài ngoài store, tắt kiểm tra gói, animation 0.5×, đồng hồ 24 h, tự động giờ/múi giờ).
-4. Cài ứng dụng từ `apks\` — APK nào thiếu sẽ tự tải từ URL chính thức; ứng dụng đã cài sẽ được bỏ qua.
-5. Chạy danh sách debloat hoàn tác được và đặt **Projectivy** làm Home (tắt desktop OEM).
-6. Ghi `remote\config.json`, khởi động **máy chủ điều khiển bằng điện thoại** ở cổng 8090, in `http://<IP-PC>:8090`, và tạo lối tắt Startup `ProjectorRemoteServer.vbs` để tự chạy khi đăng nhập Windows.
+4. Cài ứng dụng từ `apks\` — APK nào thiếu sẽ tự tải từ URL chính thức; ứng dụng đã cài sẽ được bỏ qua. Đồng thời cài `qr-app\PhoneRemoteQR.apk` (ứng dụng điều khiển từ xa trực tiếp + lớp phủ QR).
+5. Chạy danh sách debloat hoàn tác được, đặt **Projectivy** làm Home (tắt desktop OEM) và bật các dịch vụ trợ năng.
+6. Cấp quyền phủ màn hình cho ứng dụng điều khiển; **mã QR xuất hiện ở góc trên bên phải màn hình chính**. Trang điều khiển do **chính máy chiếu** phục vụ tại `http://<IP-máy-chieu>:8090/` — không cần server PC, không cần Python, PC có thể tắt.
 
-`remote\start-remote.bat` giờ cũng hỏi IP máy chiếu và lưu vào `config.json` trước khi chạy server — không cần sửa JSON thủ công.
+`remote\start-remote.bat` (bản PC trung gian cũ) vẫn dùng được như phương án dự phòng và hỏi IP máy chiếu.
 
-Điều kiện: máy chiếu đã bật USB debugging (Bước 1 bên dưới) và PC có Python 3 cho server điều khiển.
+Điều kiện: máy chiếu đã bật USB debugging (Bước 1 bên dưới) và điện thoại cùng mạng Wi-Fi với máy chiếu.
 
 ---
 
@@ -191,16 +191,16 @@ Nếu nhập PIN quá trễ/đã đóng hộp thoại sẽ gặp lỗi `Out of o
 
 ---
 
-## Bước 5 — Điều khiển bằng điện thoại kèm mã QR trên màn hình chính
+## Bước 5 — Điều khiển bằng điện thoại trực tiếp kèm mã QR trên màn hình chính (không cần PC)
 
-Một ứng dụng nhỏ (`com.sentominh.qrremote`, "Phone Remote QR") hiển thị **mã QR ở góc trên bên phải** màn hình chính Projectivy. Quét mã bằng camera điện thoại → trình duyệt mở trang điều khiển từ xa do PC phục vụ ở cổng **8090**:
+Một ứng dụng nhỏ (`com.sentominh.qrremote`, "Projector Remote") chạy **ngay trên máy chiếu** và hiển thị **mã QR ở góc trên bên phải** màn hình chính Projectivy. Quét mã bằng camera điện thoại (cùng Wi-Fi) → trình duyệt mở `http://<IP-máy-chieu>:8090/` do **chính máy chiếu** phục vụ:
 
 - D-pad (giữ để lặp), OK, Back, Home, Recents, Menu, Info
 - Nguồn (nhấn; giữ = menu nguồn), Âm lượng +/−, Mute, media Trước/Phát-Tạm dừng/Sau
 - Phím tắt ứng dụng: Projectivy, SmartTube, YouTube TV, Netflix, Disney+, Prime Video, VLC, Moonlight, Aurora Store, Chrome, Settings
 - Gõ chữ lên máy chiếu, mở liên kết trong Chrome
 
-Mã QR chỉ hiện khi Projectivy đang mở, không chặn cảm ứng, tự trở lại sau khi khởi động lại (dùng AccessibilityService theo dõi cửa sổ + quyền `SYSTEM_ALERT_WINDOW`). Hướng dẫn đầy đủ: [`remote/README.md`](remote/README.md).
+Mã QR chỉ hiện khi Projectivy đang mở, không chặn cảm ứng, tự tạo lại theo IP hiện tại và tự hoạt động lại sau khi khởi động lại (AccessibilityService + quyền `SYSTEM_ALERT_WINDOW` + dịch vụ nền). Điều khiển phím đi qua một tiến trình trợ giúp nhỏ chạy bằng `app_process` (uid shell) gọi `InputManager.injectInputEvent`, nên Home/Back/Power hoạt động như phím thật. **PC có thể tắt.** Cài đặt nhanh bằng `setup.bat` hoặc `adb install -r qr-app/PhoneRemoteQR.apk`. Hướng dẫn đầy đủ: [`remote/README.md`](remote/README.md).
 
 ---
 

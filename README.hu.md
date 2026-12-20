@@ -30,13 +30,13 @@ Nyisd meg duplán a repo gyökerében lévő **`setup.bat`** fájlt, és csak a 
 1. Megkeresi az ADB-t (`platform-tools\adb.exe` a repo mellett, PATH-on, vagy automatikusan letölti az Android platform-tools-t).
 2. Lefuttatja az `adb connect <ip>:5555` parancsot, és megvárja, hogy a projektor válaszoljon (`device`).
 3. Kiinduló állapot mentése (`baseline\`), beállítások alkalmazása (oldalsó telepítés engedélyezve, csomagellenőrző ki, 0,5× animációk, 24 órás óra, automatikus idő/időzóna).
-4. Telepíti az appokat az `apks\` mappából — a hiányzó APK-kat automatikusan letölti a hivatalos URL-ről; a már telepített appokat kihagyja.
-5. Lefuttatja a visszafordítható debloat listát, és a **Projectivy**-t állítja be Home-nak (OEM desktop letiltva).
-6. Megírja a `remote\config.json` fájlt, elindítja a **telefonos távirányító szervert** a 8090-es porton, kiírja a `http://<PC-IP>:8090` címet, és létrehozza a Windows Startup parancsikont (`ProjectorRemoteServer.vbs`), így a szerver bejelentkezéskor automatikusan indul.
+4. Telepíti az appokat az `apks\` mappából — a hiányzó APK-kat automatikusan letölti a hivatalos URL-ről; a már telepített appokat kihagyja. Telepíti a `qr-app\PhoneRemoteQR.apk` alkalmazást is (közvetlen távirányító + QR-átlap).
+5. Lefuttatja a visszafordítható debloat listát, a **Projectivy**-t állítja be Home-nak (OEM desktop letiltva), és engedélyezi a kisegítő szolgáltatásokat.
+6. Megadja az átlap engedélyt; a **QR-kód megjelenik a főképernyő jobb felső sarkában**. A távirányító weboldalt **maga a projektor** szolgálja ki: `http://<projektor-ip>:8090/` — nem kell PC-s szerver, nem kell Python, a PC kikapcsolható.
 
-A `remote\start-remote.bat` szintén bekéri a projektor IP-jét, és elmenti a `config.json`-ba a szerver indítása előtt — nem kell kézzel szerkeszteni a JSON-t.
+A `remote\start-remote.bat` (régi PC-s közvetítő) opcionális tartalékként továbbra is működik, és bekéri a projektor IP-jét.
 
-Feltétel: a projektoron már be van kapcsolva az USB debugging (1. lépés lent), és a PC-n Python 3 van a telefonos távirányító szerverhez.
+Feltétel: a projektoron már be van kapcsolva az USB debugging (1. lépés lent), és a telefon ugyanazon a Wi-Fi-n van, mint a projektor.
 
 ---
 
@@ -191,16 +191,16 @@ Ha a PIN túl későn érkezik, vagy a párbeszédablak bezárult: `Out of order
 
 ---
 
-## 5. lépés — Telefonos távirányító QR-kóddal a főképernyőn
+## 5. lépés — Közvetlen telefonos távirányító QR-kóddal a főképernyőn (PC nélkül)
 
-Egy kis alkalmazás (`com.sentominh.qrremote`, „Phone Remote QR”) **QR-kódot jelenít meg a Projectivy főképernyő jobb felső sarkában**. Olvasd be a telefon kamerájával → a telefon böngészője megnyitja a PC-n futó távirányító weboldalt a **8090**-es porton:
+Egy kis alkalmazás (`com.sentominh.qrremote`, „Projector Remote”) **magán a projekktoron fut**, és **QR-kódot jelenít meg a Projectivy főképernyő jobb felső sarkában**. Olvasd be a telefon kamerájával (azonos Wi-Fi) → a telefon böngészője megnyitja a `http://<projektor-ip>:8090/` címet, amit **maga a projektor** szolgál ki:
 
 - D-pad (nyomva tartás ismétel), OK, Back, Home, Recents, Menu, Info
 - Power (koppintás; hosszan = bekapcsolási menü), hangerő +/−, némítás, média előző/lejátszás/következő
-- App gyorsgombok: Projectivy, SmartTube, YouTube TV, Netflix, Disney+, Prime Video, VLC, Moonlight, Aurora Store, Chrome, Beállítások
+- App gyorsgombok: Projectivy, SmartTube, YouTube TV, Netflix, Disney+, Prime Video, VLC, Moonlight, Aurora Store, Chrome, Settings
 - Szövegbevitel a kivetítőn, link megnyitása Chrome-ban
 
-A QR csak a Projectivy főképernyőn látszik, nem fogad érintést, újraindítás után automatikusan visszatér (AccessibilityService + `SYSTEM_ALERT_WINDOW` engedély). Részletek: [`remote/README.md`](remote/README.md).
+A QR csak a Projectivy főképernyőn látszik, nem fogad érintést, a saját IP-jéből generálódik, és újraindítás után automatikusan visszatér (AccessibilityService + `SYSTEM_ALERT_WINDOW` + előtér-szolgáltatás). A gombok egy `app_process` segéden (shell uid) keresztül `InputManager.injectInputEvent`-tel mennek, így a Home/Back/Power is úgy működik, mint a valódi távirányítón. **A PC kikapcsolható.** Telepítés: `setup.bat` vagy `adb install -r qr-app/PhoneRemoteQR.apk`. Részletek: [`remote/README.md`](remote/README.md).
 
 ---
 

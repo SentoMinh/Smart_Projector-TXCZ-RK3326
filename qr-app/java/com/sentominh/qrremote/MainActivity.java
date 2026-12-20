@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.view.Gravity;
@@ -16,6 +17,10 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        Intent svc = new Intent(this, RemoteKeeperService.class);
+        if (Build.VERSION.SDK_INT >= 26) startForegroundService(svc); else startService(svc);
+        RemoteServerManager.start(getApplicationContext());
+
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.CENTER);
@@ -23,10 +28,12 @@ public class MainActivity extends Activity {
         root.setBackgroundColor(Color.parseColor("#101214"));
 
         TextView tv = new TextView(this);
-        tv.setText("Phone Remote QR\n\n"
-                + "The QR code is shown at the top-right of the Projectivy home screen.\n"
-                + "Scan it with your phone camera to open the web remote.\n\n"
-                + RemoteConfig.REMOTE_URL + "\n\n"
+        tv.setText("Projector Remote (direct)\n\n"
+                + "The projector runs its own phone remote web server.\n"
+                + "Open this on your phone (same Wi-Fi):\n\n"
+                + NetInfo.remoteUrl() + "\n\n"
+                + "The QR code at the top-right of the Projectivy home screen encodes this address.\n"
+                + "No PC required.\n\n"
                 + "If the QR does not appear, enable the accessibility service:\n"
                 + "Settings > Accessibility > Phone Remote QR");
         tv.setTextColor(Color.WHITE);

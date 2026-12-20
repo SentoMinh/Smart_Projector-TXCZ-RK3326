@@ -70,6 +70,35 @@ CH Play/Netflix keep working.
   `sunshine_state.json` gained a new client **`Project 1GB`**.
 - (Streaming quality/FPS was not measured in this session.)
 
+## Direct phone remote + QR overlay (final revision)
+
+- App `com.sentominh.qrremote` ("Projector Remote", APK 270,876 bytes) now serves the phone
+  remote **directly from the projector**: `http://192.168.50.128:8090/` — no PC server or
+  Python needed. `GET /api/status` → `{"ok":true,"device":"direct","ip":"192.168.50.128","port":8090,"url":"http://192.168.50.128:8090/"}`.
+- UI: 29 KB self-contained page designed with **Codex** (dark glassmorphism, inline SVG
+  icons, 56 px+ targets). Codex verified it in Chromium against a mock API (17 keys, 11 app
+  shortcuts, hold/repeat gestures, power long-press, text/link forms, status polling,
+  five viewport widths).
+- Key injection: the app connects to the device's own adbd (`127.0.0.1:5555`,
+  `ro.adb.secure=0`) and starts `app_process /system/bin com.sentominh.qrremote.KeyInjector`
+  as uid 2000. The persistent helper calls `InputManager.injectInputEvent`: ~107 ms per key
+  end-to-end over HTTP (10 keys in 1.07 s), same path as `input keyevent`.
+  Raw `/dev/input/event0` writes were tested and rejected: DPAD moved focus in VLC, but
+  HOME/BACK/DPAD_CENTER reached WindowManager (`keycode=3/4/23`, `policyFlags=0x22000000`)
+  without acting — so evdev injection was dropped.
+- Local adbd shell start needs `nohup app_process ... </dev/null >log 2>&1 & sleep 2`;
+  without the trailing sleep the adbd pty teardown kills the daemon before it detaches.
+- QR overlay: ZXing 3.5.3 generates the QR at runtime from the current LAN IP
+  (`http://192.168.50.128:8090/`); drawn top-right only while Projectivy is foreground.
+- Reboot test: BOOT_COMPLETED → `RemoteKeeperService` restored the server on :8090 and the
+  QR overlay returned on the home screen; the first key request auto-started the helper
+  daemon (earlier attempt without `sleep 2` fell back to `input keyevent`).
+- Tested: `/api/key` (daemon), `/api/app` (startActivity of SmartTube/VLC/Chrome),
+  `/api/text` (`input text`), `/api/url` (opens Chrome) — all OK; overlay hides in apps and
+  returns on Home; app process survived app switches while running as background service.
+- The projector's platform certificate is not a public AOSP test key
+  (SHA-1 `41:79:1C:…`), so a system-UID app was not possible; local-adbd route was used.
+
 ## Known quirks
 
 - `screencap` on this ROM always returned a 0-byte PNG (`/data/local/tmp/s.png` empty),

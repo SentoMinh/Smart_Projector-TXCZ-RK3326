@@ -30,13 +30,13 @@
 1. 自动寻找 ADB（仓库旁的 `platform-tools\adb.exe`、PATH，或自动下载 Android platform-tools）。
 2. 执行 `adb connect <ip>:5555` 并等待投影仪进入 `device` 状态。
 3. 保存基线（`baseline\`），应用设置（允许侧载、关闭安装校验、0.5× 动画、24 小时制、自动时间/时区）。
-4. 从 `apks\` 安装应用 — 缺失的 APK 自动从官方地址下载；已安装的应用会跳过。
-5. 执行可逆精简列表，并将 **Projectivy** 设为默认桌面（禁用 OEM 桌面）。
-6. 写入 `remote\config.json`，启动 **手机遥控服务器**（端口 8090），显示 `http://<PC-IP>:8090`，并创建 Windows 启动快捷方式 `ProjectorRemoteServer.vbs`，登录后自动启动。
+4. 从 `apks\` 安装应用 — 缺失的 APK 自动从官方地址下载；已安装的应用会跳过。同时安装 `qr-app\PhoneRemoteQR.apk`（直连手机遥控 + 二维码悬浮层应用）。
+5. 执行可逆精简列表，将 **Projectivy** 设为默认桌面（禁用 OEM 桌面），并启用无障碍服务。
+6. 授予悬浮窗权限；**二维码显示在主屏幕右上角**。遥控网页由**投影仪自身**提供：`http://<投影仪IP>:8090/` — 不需要 PC 服务器、不需要 Python，电脑可以关机。
 
-`remote\start-remote.bat` 现在也会提示输入投影仪 IP 并写入 `config.json`，无需手动编辑 JSON。
+`remote\start-remote.bat`（旧版 PC 中转）仍可作为备用方案，会提示输入投影仪 IP。
 
-前提：投影仪已开启 USB 调试（见下方第 1 步），PC 已安装 Python 3（用于手机遥控服务器）。
+前提：投影仪已开启 USB 调试（见下方第 1 步），手机与投影仪连接同一 Wi-Fi。
 
 ---
 
@@ -191,16 +191,16 @@ adb shell setprop persist.sys.timezone Asia/Ho_Chi_Minh
 
 ---
 
-## 第 5 步 — 手机遥控器：主屏幕右上角二维码
+## 第 5 步 — 投影仪直连手机遥控器：主屏幕右上角二维码（无需电脑）
 
-小应用（`com.sentominh.qrremote`，"Phone Remote QR"）会在 Projectivy 主屏幕**右上角显示二维码**。用手机相机扫描后即可在手机浏览器打开电脑在 **8090** 端口提供的网页遥控器：
+小应用（`com.sentominh.qrremote`，"Projector Remote"）直接**运行在投影仪上**，在 Projectivy 主屏幕**右上角显示二维码**。用手机相机扫描（同一 Wi-Fi）即可打开由**投影仪自身**提供的 `http://<投影仪IP>:8090/` 遥控网页：
 
 - 方向键（长按连发）、OK、返回、Home、最近任务、菜单、信息
 - 电源（短按；长按 = 电源菜单）、音量 +/−、静音、媒体 上一曲/播放暂停/下一曲
 - 应用快捷方式：Projectivy、SmartTube、YouTube TV、Netflix、Disney+、Prime Video、VLC、Moonlight、Aurora Store、Chrome、设置
 - 在投影仪上输入文字、在 Chrome 中打开链接
 
-二维码仅在 Projectivy 主屏幕显示，不拦截触摸，重启后自动恢复（由 AccessibilityService 监听窗口变化 + `SYSTEM_ALERT_WINDOW` 授权实现）。完整说明见 [`remote/README.md`](remote/README.md)。
+二维码仅在 Projectivy 主屏幕显示，不拦截触摸，按当前 IP 动态生成，重启后自动恢复（AccessibilityService + `SYSTEM_ALERT_WINDOW` + 前台服务）。按键通过 `app_process`（shell 权限）辅助进程调用 `InputManager.injectInputEvent` 注入，Home/Back/Power 与真实遥控一致。**电脑可以关机。** 使用 `setup.bat` 或 `adb install -r qr-app/PhoneRemoteQR.apk` 安装。完整说明见 [`remote/README.md`](remote/README.md)。
 
 ---
 

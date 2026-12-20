@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Phone Remote QR</string>
+    <string name="app_name">Projector Remote</string>
     <string name="acc_desc">Shows the phone remote QR code on the Projectivy home screen and hides it in other apps.</string>
 </resources>

@@ -1,116 +1,101 @@
-# Phone remote (PC server + QR overlay)
+# Direct phone remote (no PC required)
 
-Lost the remote? Scan the QR code on the projector's home screen with your phone camera and use the browser as a full remote.
+Lost the remote? The **projector itself serves the phone remote** on
+`http://<projector-ip>:8090/`. Scan the QR code shown at the top-right of the Projectivy
+home screen with your phone camera (same Wi-Fi) and use the browser as a full remote.
+**The PC can be off** — it is only needed to install the app once over ADB.
 
 ```
-[Phone browser] --HTTP :8090--> [PC remote_server.py] --ADB :5555--> [Smart_Projector]
-                                        |
-[Projector home top-right QR] ---------+ (overlay APK: com.sentominh.qrremote)
+[phone browser] --HTTP :8090--> [Projector Remote app on the projector]
+                                  ├─ RemoteHttpServer (assets/index.html + /api/*)
+                                  ├─ KeyInjector daemon (uid 2000, local adbd) -> InputManager.injectInputEvent
+                                  ├─ LocalAdb (127.0.0.1:5555) for text / media keys / fallbacks
+                                  └─ HomeWatcherService (AccessibilityService): QR overlay top-right on home
 ```
 
-## 1. Start the remote server on the PC
+## Install & enable
 
-**Easiest — `start-remote.bat`:** double-click it, type the **projector IP address** when asked
-(the IP is saved to `config.json`, ADB is auto-detected, then the server starts and prints the
-phone URL). Or run the full **`..\setup.bat`** once — it installs everything and starts this
-server for you (plus a logon auto-start shortcut).
-
-Manual way — edit `config.json` (or set `ADB_DEVICE` / `ADB_PATH` environment variables):
-
-```json
-{
-  "adb_path": "C:\\path\\to\\adb.exe",
-  "device": "192.168.1.50:5555",
-  "port": 8090
-}
-```
-
-Then run `python remote_server.py`.
-It prints `http://<PC-IP>:8090` — open that on the phone (same Wi-Fi/LAN as the PC).
-Keep the window open (or use the logon auto-start below).
-
-## 2. What the phone page can do
-
-- **D-pad** (hold to repeat), **OK**, **Back**, **Home**, **Recents**, **Menu**, **Info**
-- **Power** (tap = KEYCODE_POWER, hold 0.65 s = long-press power menu)
-- **Volume + / − / Mute**, media Previous / Play-Pause / Next
-- **App shortcuts**: Projectivy, SmartTube, YouTube TV, Netflix, Disney+, Prime Video, VLC, Moonlight, Aurora Store, Chrome, OEM Settings, Stock Settings
-- **Type text** into the focused field on the projector (`input text`, ASCII letters/digits + simple punctuation)
-- **Open a link** in Chrome
-
-API (used by `index.html`):
-
-| Endpoint | Body (JSON or form) | Action |
-|---|---|---|
-| `POST /api/key` | `{"key":"HOME"}` (`UP DOWN LEFT RIGHT OK BACK HOME MENU RECENTS VOL_UP VOL_DOWN MUTE POWER PLAY_PAUSE NEXT PREV STOP INFO ...`, `"long":1` for long-press) | `input keyevent` |
-| `POST /api/app` | `{"name":"smarttube"}` or `{"pkg":"..."}` | `monkey -p <pkg>` |
-| `POST /api/text` | `{"text":"hello world"}` | `input text` |
-| `POST /api/url` | `{"url":"https://..."}` | `am start -a VIEW -d <url>` |
-| `GET /api/status` | – | `{ok:true}` if ADB is connected (auto-runs `adb connect`) |
-| `GET /api/apps` | – | shortcut map |
-
-Notes:
-- The server runs `adb connect <device>` automatically when a POST arrives while the projector is disconnected (e.g., after a reboot).
-- Every action and error is appended to `remote.log`.
-
-## 3. QR code on the projector home screen
-
-The **`qr-app/`** folder contains a tiny Android app (`com.sentominh.qrremote`, "Phone Remote QR"):
-
-- an **AccessibilityService** (`HomeWatcherService`) watches window changes; when the
-  Projectivy launcher (`com.spocky.projengmenu`) is in front it adds a small QR overlay
-  (`TYPE_APPLICATION_OVERLAY`) at the **top-right**; when any other app opens it removes it;
-- the overlay is non-focusable and non-touchable, so it never blocks the home screen;
-- it comes back automatically after reboots/app switches because the accessibility
-  service is re-bound by the system.
-
-### Build
-
-1. Set your PC remote URL in `qr-app/java/com/sentominh/qrremote/RemoteConfig.java`.
-2. Create `qr-app/res/drawable-nodpi/qr.png` encoding the same URL, e.g.:
-
-```powershell
-python -m pip install "qrcode[pil]"
-python -c "import qrcode; qrcode.make('http://192.168.1.2:8090/', box_size=12, border=2).save(r'qr-app\res\drawable-nodpi\qr.png')"
-```
-
-3. Install JDK 17+ and Android build-tools + a platform `android.jar` (no Gradle needed).
-   Then run `build.ps1` with your paths (edit the two default parameters at the top):
-
-```powershell
-powershell -ExecutionPolicy Bypass -File qr-app\build.ps1
-# -> qr-app\out\PhoneRemoteQR.apk
-```
-
-The build runs: `aapt2 compile/link` → `javac` → `d8` → add `classes.dex` → `zipalign` →
-`apksigner` (debug keystore generated on first build).
-
-### Install & enable with ADB
+The prebuilt APK is [`qr-app/PhoneRemoteQR.apk`](../qr-app/PhoneRemoteQR.apk)
+(`com.sentominh.qrremote`, ~271 KB). `setup.bat` installs it automatically; manual steps:
 
 ```bash
 adb connect <projector-ip>:5555
-adb install -r qr-app/out/PhoneRemoteQR.apk
+adb install -r qr-app/PhoneRemoteQR.apk
 
-# allow the overlay (SYSTEM_ALERT_WINDOW appop)
+# allow the QR overlay (SYSTEM_ALERT_WINDOW appop)
 adb shell appops set com.sentominh.qrremote SYSTEM_ALERT_WINDOW allow
 
-# enable the accessibility service together with Projectivy's own service
+# enable its accessibility service together with Projectivy's service
 adb shell settings put secure enabled_accessibility_services \
   com.spocky.projengmenu/com.spocky.projengmenu.services.ProjectivyAccessibilityService:com.sentominh.qrremote/com.sentominh.qrremote.HomeWatcherService
 adb shell settings put secure accessibility_enabled 1
+
+# bring the home screen forward once so the QR attaches immediately
+adb shell am start -n com.spocky.projengmenu/.ui.home.MainActivity
 ```
 
-If you reinstall the APK and the QR does not appear, toggle the setting off and on again
-(or clear the service entry and re-set the full string) so the system re-binds the service.
+The app starts a foreground service on boot (`RemoteKeeperService` via `BootReceiver`),
+so the server and QR come back automatically after reboots. Verified on the test unit:
+after reboot the server answers on port 8090 and the QR overlay is on the home screen.
 
-Test: press **Home** → QR appears top-right (`dumpsys window windows | grep qrremote`);
-open an app → QR disappears; **Home** → QR returns.
+> Why does a normal app have these powers? The projector firmware is a `userdebug` build
+> with `ro.adb.secure=0`; `adb` listens on `127.0.0.1:5555` and SELinux is permissive. The
+> app connects to the device's own adbd and launches a tiny helper
+> (`com.sentominh.qrremote.KeyInjector`) through `app_process` as uid 2000 (shell). That
+> helper injects key events via `InputManager.injectInputEvent` — the same path as
+> `adb shell input keyevent`, but with a persistent process so key presses are instant
+> (~100 ms end-to-end from the phone, including HTTP).
 
-### Auto-start the remote server on Windows logon
+## What the phone page can do
 
-Create `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\ProjectorRemoteServer.vbs`:
+The page (`qr-app/assets/index.html`, `remote/index.html`) was designed with Codex:
+touch-first dark glassmorphism UI with inline SVG icons, 56 px+ targets, hold-to-repeat
+and haptic/toast feedback.
 
-```vbscript
-Set sh = CreateObject("WScript.Shell")
-sh.Run """pythonw.exe"" ""C:\path\to\remote\remote_server.py""", 0, False
+- **Top row**: Power (tap; hold 650 ms = power menu), Home, Recents
+- **D-pad**: Up / Left / OK / Right / Down, Back, Menu, Info
+- **Volume**: Vol+, Mute, Vol− · **Media**: Prev, Play/Pause, Next
+- **Apps**: Projectivy, SmartTube, YouTube TV, Netflix, Disney+, Prime Video, VLC,
+  Moonlight, Aurora Store, Chrome, Settings
+- **Type text** on the projector, **open a link** in Chrome
+
+## API (on the projector, port 8090)
+
+| Endpoint | Body (JSON or form) | Action |
+|---|---|---|
+| `GET /` | – | remote UI (`assets/index.html`) |
+| `GET /api/status` | – | `{"ok":true,"device":"direct","ip":"…","port":8090,"url":"…"}` |
+| `POST /api/key` | `{"key":"HOME"}` (names: `UP DOWN LEFT RIGHT OK BACK HOME MENU INFO RECENTS POWER VOL_UP VOL_DOWN MUTE PLAY_PAUSE NEXT PREV STOP SEARCH ENTER DEL NOTIFICATION SETTINGS`, digits `0`-`9`; `"long":1` for long-press) | injects the key via the KeyInjector daemon (fallback: `input keyevent`) |
+| `POST /api/app` | `{"name":"smarttube"}` or `{"pkg":"..."}` | `startActivity` of the launch intent, fallback `monkey -p` via local adb |
+| `POST /api/text` | `{"text":"hello world"}` | `input text` via local adb (ASCII letters/digits + simple punctuation) |
+| `POST /api/url` | `{"url":"https://..."}` | opens the link (Chrome) |
+
+Key events are injected into `com.android.input` through `InputManager`; this is why
+Home/Back/Power work the same as with a real remote, unlike raw `/dev/input` writes
+which the system ignored for HOME/BACK on this ROM.
+
+## Build from source (Gradle-free)
+
+Requirements: JDK 17+, Android build-tools (aapt2, d8, zipalign, apksigner) and a platform
+`android.jar` (API 30 works). ZXing core 3.5.3 is downloaded automatically into `libs/`.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File qr-app\build.ps1 -BuildTools <build-tools dir> -AndroidJar <android.jar>
+# -> qr-app\out\PhoneRemoteQR.apk
 ```
+
+- `HomeWatcherService` builds the QR bitmap at runtime with ZXing from
+  `http://<current LAN IP>:8090/` (no hardcoded IP or PNG needed).
+- The QR overlay is non-focusable and non-touchable; it appears only while Projectivy is
+  in front and disappears in other apps.
+- `MainActivity` is an info screen (with links to accessibility/overlay settings). Tip:
+  don't leave it in the foreground while switching apps on this ROM — the OEM kills the
+  outgoing foreground app aggressively; the keeper service restarts with reboot or when
+  the accessibility service rebinds.
+
+## Legacy: PC relay server
+
+`remote_server.py` + `start-remote.bat` in this folder are the older PC-relay version of
+the same API (phone → PC → ADB). They are kept for reference/troubleshooting but **not
+required** — the phone now talks directly to the projector. If you used it before,
+remove the `ProjectorRemoteServer.vbs` Startup shortcut; it is no longer needed.

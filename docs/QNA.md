@@ -59,6 +59,12 @@ starts as `shell` again until you run `adb root`.
 Yes — AI was used as an assistant for research, test automation and drafting the
 documentation. Every step was executed and verified on the real device by Sento Minh.
 
+### Does the phone remote need the PC / Python?
+No. The current version runs the HTTP server **inside the projector** (`http://<projector-ip>:8090/`,
+app `com.sentominh.qrremote`) and injects keys through a small helper started via the
+projector's own adbd. The PC is only needed to install the APK over ADB. The older
+`remote/remote_server.py` PC relay is kept as an optional fallback.
+
 ### Credits
 Created by **Sento Minh** (2026).
 All third-party apps and tools belong to their respective authors:

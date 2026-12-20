@@ -18,7 +18,7 @@ A practical, fully reversible guide to turning a no-name **TXCZ "Smart_Projector
 | 4 | Disabled OEM OTA / factory test / OEM stores / OEM launcher with `pm disable-user` (15 packages, reversible) | Less bloat, no accidental OTA, Projectivy stays Home after reboot |
 | 5 | Tuned 1 GB RAM device (0.5× animations, no package verifier, time zone, etc.) | Smoother UI, free RAM improved from ~523 MB → **~569 MB** (MemAvailable, idle) |
 | 6 | Paired **Moonlight** with **Apollo (Sunshine)** on the PC | PC discovered, paired as `Project 1GB` |
-| 7 | Added a **phone remote**: QR code overlay at top-right of the Projectivy home + local web controller on the PC | Scan with phone camera → D-pad, OK, Back, Home, Power, Volume, app shortcuts, text input |
+| 7 | Added a **direct phone remote**: QR overlay on the home screen + web remote served **by the projector itself** on port 8090 | Scan with phone camera → D-pad, OK, Back, Home, Power, Volume, app shortcuts, text input — **works with the PC off** |
 
 **Main caveats:** the firmware reports Android 11.0 but its SDK is **28 (Android 9)** and the userspace is **armeabi-v7a only** — use 32-bit/older APKs. Port 5555 was closed until USB debugging was enabled. `cmd package set-home-activity` alone did not survive a reboot; disabling the OEM launcher fixed it. `screencap` returns empty files on this ROM.
 
@@ -31,13 +31,13 @@ Double-click **`setup.bat`** in the repo root and type **only the projector IP a
 1. Finds ADB (`platform-tools\adb.exe` next to the repo, on PATH, or downloads Android platform-tools automatically).
 2. Runs `adb connect <ip>:5555` and waits until the projector answers (`device`).
 3. Saves a baseline (`baseline\`), applies the settings (sideloading allowed, package verifier off, 0.5× animations, 24 h clock, auto time/zone).
-4. Installs the apps from `apks\` — any missing APK is downloaded automatically from its official URL; already-installed apps are skipped.
-5. Runs the reversible debloat list and sets **Projectivy** as Home (OEM desktop disabled).
-6. Writes `remote\config.json`, starts the **phone remote server** on port 8090, prints `http://<PC-IP>:8090`, and creates the Windows Startup shortcut `ProjectorRemoteServer.vbs` so the server starts at logon.
+4. Installs the apps from `apks\` — any missing APK is downloaded automatically from its official URL; already-installed apps are skipped. It also installs `qr-app\PhoneRemoteQR.apk` (the direct phone remote / QR overlay app).
+5. Runs the reversible debloat list, sets **Projectivy** as Home (OEM desktop disabled) and enables the accessibility services.
+6. Grants the overlay permission to the remote app; the QR code appears at the projectors's home screen top-right. The remote is served **by the projector** at `http://<projector-ip>:8090/` — no PC server, no Python, PC can be off.
 
-`remote\start-remote.bat` also prompts for the projector IP now and saves it to `config.json` before starting the server — no manual JSON editing.
+`remote\start-remote.bat` (older PC-relay version) still works as an optional fallback and asks for the projector IP.
 
-Prerequisites: the projector must already have USB debugging enabled (Step 1 below) and Python 3 installed on the PC for the phone remote server.
+Prerequisites: the projector must already have USB debugging enabled (Step 1 below) and the phone on the same Wi-Fi as the projector for the remote.
 
 ---
 
@@ -84,8 +84,9 @@ Smart_Projector-TXCZ-RK3326/
 │  ├─ index.html          phone web remote UI (D-pad, power, volume, app shortcuts)
 │  └─ README.md           setup, API reference, auto-start on Windows logon
 ├─ qr-app/
-│  ├─ AndroidManifest.xml · java/... · res/...   tiny QR overlay app (AccessibilityService)
-│  └─ build.ps1           Gradle-free build (aapt2 + javac + d8 + apksigner)
+│  ├─ PhoneRemoteQR.apk   prebuilt direct phone remote + QR overlay (install via ADB)
+│  ├─ AndroidManifest.xml · java/... · res/... · assets/index.html   app source + Codex-designed UI
+│  └─ build.ps1           Gradle-free build (aapt2 + javac + d8 + apksigner + ZXing)
 └─ scripts/
    ├─ setup.ps1          payload for setup.bat (apps, debloat, home, remote server)
    ├─ debloat.ps1        batch disable / restore / list (no files in /system touched)
@@ -220,36 +221,40 @@ The pair request fails with `Out of order call to getservercert` if the PIN is e
 
 ---
 
-## Step 5 — Phone remote with a QR code on the home screen (no remote? no problem)
+## Step 5 — Direct phone remote with a QR code on the home screen (no PC needed)
 
-A tiny app (`com.sentominh.qrremote`, "Phone Remote QR") shows a **QR code at the top-right
-of the Projectivy home screen**. Scan it with your phone camera → the phone browser opens a
-web remote served by the PC on port **8090**:
+A small app (`com.sentominh.qrremote`, "Projector Remote", [`qr-app/PhoneRemoteQR.apk`](qr-app/PhoneRemoteQR.apk))
+runs **on the projector** and shows a **QR code at the top-right of the Projectivy home
+screen**. Scan it with your phone camera (same Wi-Fi) → the phone browser opens
+`http://<projector-ip>:8090/`, served directly by the projector:
 
 - D-pad (hold to repeat), OK, Back, Home, Recents, Menu, Info
 - Power (tap; hold = power menu), Volume +/−, Mute, media Prev/Play/Next
 - App shortcuts: Projectivy, SmartTube, YouTube TV, Netflix, Disney+, Prime Video, VLC, Moonlight, Aurora Store, Chrome, Settings
 - Type text on the projector, open a link in Chrome
 
-The QR overlay only appears while Projectivy is in front, is non-touchable (taps pass
-through), and comes back automatically after reboots — it is driven by an
-AccessibilityService watching window changes plus a `SYSTEM_ALERT_WINDOW` appop.
+**How it works:** the app runs an HTTP server on port 8090 (UI in `qr-app/assets/index.html`,
+designed with Codex). A foreground service keeps it alive across reboots (BootReceiver). Key
+events go through a tiny helper process started via the projector's own adbd
+(`app_process` as uid 2000 → `InputManager.injectInputEvent`), so they behave like real
+`input keyevent` presses — including Home/Back/Power — while remaining fast (~100 ms per key).
+The QR overlay uses an AccessibilityService + `SYSTEM_ALERT_WINDOW` appop: it appears only
+while Projectivy is in front, never blocks touches, and is regenerated at runtime with ZXing
+from the projector's current IP. **The PC can be off.**
 
-Quick install (full steps in [`remote/README.md`](remote/README.md)):
+Quick install (full details + API in [`remote/README.md`](remote/README.md)):
 
 ```bash
-adb install -r qr-app/out/PhoneRemoteQR.apk
+adb install -r qr-app/PhoneRemoteQR.apk
 adb shell appops set com.sentominh.qrremote SYSTEM_ALERT_WINDOW allow
 adb shell settings put secure enabled_accessibility_services \
   com.spocky.projengmenu/com.spocky.projengmenu.services.ProjectivyAccessibilityService:com.sentominh.qrremote/com.sentominh.qrremote.HomeWatcherService
 adb shell settings put secure accessibility_enabled 1
-# on the PC:
-python remote/remote_server.py        # or remote\start-remote.bat, prints http://<PC-IP>:8090
+adb shell am start -n com.spocky.projengmenu/.ui.home.MainActivity
 ```
 
-QR code image and the overlay URL are configured in
-`qr-app/java/com/sentominh/qrremote/RemoteConfig.java` + `qr-app/res/drawable-nodpi/qr.png`
-(see `remote/README.md` for the 2-line QR generation command and the Gradle-free build).
+`setup.bat` does all of this for you. The older PC-relay server (`remote/remote_server.py`)
+is still in the repo as an optional fallback, but is no longer required.
 
 ---
 

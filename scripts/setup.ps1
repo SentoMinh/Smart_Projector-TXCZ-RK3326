@@ -1,30 +1,22 @@
 # One-click payload for setup.bat - assumes ADB is already connected to $Device.
-# Applies settings, debloats, installs apps (downloads missing APKs), sets Projectivy
-# as home, configures the phone remote server and starts it (+ logon auto-start).
+# Applies settings, installs apps (downloads missing APKs), installs the direct phone
+# remote app (if an APK is present / built), sets Projectivy as home and enables the
+# accessibility services. No PC server is needed for the phone remote.
 param(
   [Parameter(Mandatory = $true)][string]$Device,
   [string]$Adb = "adb",
   [string]$RepoRoot = (Split-Path -Parent $PSScriptRoot),
-  [string]$Port = "8090",
-  [switch]$SkipRemote
+  [switch]$SkipRemoteApp
 )
 
 $ErrorActionPreference = "Continue"
-$script:Fail = 0
 if (Test-Path $RepoRoot) { $RepoRoot = (Resolve-Path $RepoRoot).Path }
 
-function Say([string]$msg, [string]$color = "Gray") {
-  Write-Host $msg -ForegroundColor $color
-}
+function Say([string]$msg, [string]$color = "Gray") { Write-Host $msg -ForegroundColor $color }
 
 function Run-Adb([string[]]$CmdArgs) {
   $out = & $Adb -s $Device @CmdArgs 2>&1 | Out-String
   return $out.Trim()
-}
-
-function Test-Device() {
-  $st = (& $Adb -s $Device get-state 2>&1 | Out-String).Trim()
-  return $st -match "device"
 }
 
 function Get-Packages() {
@@ -36,10 +28,25 @@ function Get-Packages() {
   return $set
 }
 
-if (-not (Test-Device)) { Say "[!] ADB device $Device is not connected." "Red"; exit 1 }
+function Install-Apk([string]$path, [string]$label) {
+  Say "    [*] Installing $label..."
+  Run-Adb @("push", $path, "/data/local/tmp/setup.apk") | Out-Null
+  $r = Run-Adb @("shell", "pm install -r /data/local/tmp/setup.apk")
+  Run-Adb @("shell", "rm -f /data/local/tmp/setup.apk") | Out-Null
+  if ($r -match "Success") { Say "        OK" "Green"; return $true }
+  Say "        FAILED: $r" "Red"
+  return $false
+}
+
+if ((& $Adb -s $Device get-state 2>&1 | Out-String).Trim() -notmatch "device") {
+  Say "[!] ADB device $Device is not connected." "Red"
+  exit 1
+}
 
 $apksDir = Join-Path $RepoRoot "apks"
 $baseDir = Join-Path $RepoRoot "baseline"
+$qrApk = Join-Path $RepoRoot "qr-app\PhoneRemoteQR.apk"
+$qrApk2 = Join-Path $RepoRoot "qr-app\out\PhoneRemoteQR.apk"
 New-Item -ItemType Directory -Force -Path $apksDir, $baseDir | Out-Null
 
 Say "[1/6] Saving baseline (packages, properties, settings)..." "Cyan"
@@ -77,29 +84,35 @@ $apps = @(
   @{ Name = "Developer Tools 2.1.2"; Pkg = "com.roysolberg.android.developertools"; File = "DeveloperTools-2.1.2.apk"; Url = "https://raw.githubusercontent.com/roys/java-android-developertools/master/misc/release/developertools-2.1.2.apk" }
 )
 foreach ($app in $apps) {
-  if ($installed.ContainsKey($app.Pkg)) {
-    Say "    [=] $($app.Name) already installed" "DarkGray"
-    continue
-  }
+  if ($installed.ContainsKey($app.Pkg)) { Say "    [=] $($app.Name) already installed" "DarkGray"; continue }
   $path = Join-Path $apksDir $app.File
   if (-not (Test-Path $path) -or (Get-Item $path).Length -lt 100000) {
     Say "    [*] Downloading $($app.Name)..." "DarkGray"
-    try {
-      Invoke-WebRequest -Uri $app.Url -OutFile $path -UseBasicParsing -TimeoutSec 300
-    } catch {
-      Say "    [!] Download failed: $($_.Exception.Message)" "Red"
-      continue
-    }
+    try { Invoke-WebRequest -Uri $app.Url -OutFile $path -UseBasicParsing -TimeoutSec 300 }
+    catch { Say "    [!] Download failed: $($_.Exception.Message)" "Red"; continue }
   }
-  Say "    [*] Installing $($app.Name)..."
-  Run-Adb @("push", $path, "/data/local/tmp/setup.apk") | Out-Null
-  $r = Run-Adb @("shell", "pm install -r /data/local/tmp/setup.apk")
-  Run-Adb @("shell", "rm -f /data/local/tmp/setup.apk") | Out-Null
-  if ($r -match "Success") {
-    Say "        OK" "Green"
-    $installed[$app.Pkg] = $true
+  if (Install-Apk $path $app.Name) { $installed[$app.Pkg] = $true }
+}
+
+# Direct phone remote app (optional APK shipped in qr-app\PhoneRemoteQR.apk or built to qr-app\out\)
+if (-not $SkipRemoteApp) {
+  $qrPath = $null
+  if (Test-Path $qrApk) { $qrPath = $qrApk } elseif (Test-Path $qrApk2) { $qrPath = $qrApk2 }
+  if ($qrPath) {
+    if (-not $installed.ContainsKey("com.sentominh.qrremote")) {
+      if (Install-Apk $qrPath "Projector Remote (direct phone remote + QR overlay)") {
+        $installed["com.sentominh.qrremote"] = $true
+      }
+    } else {
+      Say "    [=] Projector Remote (direct phone remote) already installed" "DarkGray"
+    }
+    if ($installed.ContainsKey("com.sentominh.qrremote")) {
+      Run-Adb @("shell", "appops set com.sentominh.qrremote SYSTEM_ALERT_WINDOW allow") | Out-Null
+    }
+  } elseif ($installed.ContainsKey("com.sentominh.qrremote")) {
+    Run-Adb @("shell", "appops set com.sentominh.qrremote SYSTEM_ALERT_WINDOW allow") | Out-Null
   } else {
-    Say "        FAILED: $r" "Red"
+    Say "    [!] qr-app\PhoneRemoteQR.apk not found - build it with qr-app\build.ps1 (see remote\README.md)" "Yellow"
   }
 }
 
@@ -110,12 +123,10 @@ $debloat = @(
   "com.android.bips", "com.android.printspooler", "com.android.printservice.recommendation", "com.android.bookmarkprovider",
   "com.sszztxr.app", "com.simple.appstore.flymarket"
 )
-foreach ($p in $debloat) {
-  $r = Run-Adb @("shell", "pm disable-user --user 0 $p")
-  Say "    $p -> $r"
-}
+foreach ($p in $debloat) { $r = Run-Adb @("shell", "pm disable-user --user 0 $p"); Say "    $p -> $r" }
 
-Say "[5/6] Setting Projectivy as home / launcher..." "Cyan"
+Say "[5/6] Setting Projectivy as home / launcher + accessibility services..." "Cyan"
+$homeOk = $false
 if ($installed.ContainsKey("com.spocky.projengmenu")) {
   Run-Adb @("shell", "cmd package set-home-activity --user 0 com.spocky.projengmenu/.ui.home.MainActivity") | Out-Null
   $want = @("com.spocky.projengmenu/com.spocky.projengmenu.services.ProjectivyAccessibilityService")
@@ -139,79 +150,30 @@ if ($installed.ContainsKey("com.spocky.projengmenu")) {
     $r = Run-Adb @("shell", "pm disable-user --user 0 com.shzhtxcz.txbox.launcher")
     Say "    com.shzhtxcz.txbox.launcher -> $r"
   }
-  Say "    Projectivy set as default home (OEM desktop disabled, reversible)." "Green"
+  # relaunch home so the QR overlay attaches right away on a fresh install
+  if ($installed.ContainsKey("com.sentominh.qrremote")) {
+    Run-Adb @("shell", "am start -n com.spocky.projengmenu/.ui.home.MainActivity") | Out-Null
+  }
+  $r = Run-Adb @("shell", "cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME | tail -1")
+  Say "    Current HOME: $r"
+  $homeOk = $true
 } else {
   Say "    [!] Projectivy Launcher is not installed - skipping home switch." "Yellow"
 }
-if ($installed.ContainsKey("com.spocky.projengmenu")) {
-  $r = Run-Adb @("shell", "cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME | tail -1")
-  Say "    Current HOME: $r"
-}
 
-Say "[6/6] Phone remote server..." "Cyan"
-$remoteDir = Join-Path $RepoRoot "remote"
-$serverPy = Join-Path $remoteDir "remote_server.py"
-$lanIp = "127.0.0.1"
-try {
-  $route = Get-NetRoute -DestinationPrefix "0.0.0.0/0" -ErrorAction SilentlyContinue | Sort-Object RouteMetric | Select-Object -First 1
-  if ($route) {
-    $addr = Get-NetIPAddress -InterfaceIndex $route.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($addr) { $lanIp = $addr.IPAddress }
-  }
-} catch { }
-
-if (Test-Path $serverPy) {
-  $adbPath = (Resolve-Path $Adb).Path
-  $cfg = [ordered]@{ adb_path = $adbPath; device = $Device; port = [int]$Port }
-  $cfg | ConvertTo-Json | Set-Content -Path (Join-Path $remoteDir "config.json") -Encoding UTF8
-  Say "    Wrote remote\config.json (device $Device)"
-
-  if (-not $SkipRemote) {
-    $python = Get-Command python -ErrorAction SilentlyContinue
-    if ($python) {
-      $pythonw = Get-Command pythonw -ErrorAction SilentlyContinue
-      $runner = if ($pythonw) { $pythonw.Source } else { $python.Source }
-      # restart whatever is listening on the remote port
-      try {
-        Get-NetTCPConnection -LocalPort ([int]$Port) -State Listen -ErrorAction SilentlyContinue |
-          ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }
-      } catch { }
-      Start-Sleep -Milliseconds 400
-      Start-Process -FilePath $runner -ArgumentList "`"$serverPy`"" -WindowStyle Hidden
-      Start-Sleep -Seconds 2
-      try {
-        $status = Invoke-RestMethod -Uri "http://127.0.0.1:$Port/api/status" -TimeoutSec 6
-        if ($status.ok) { Say "    Remote server started: http://${lanIp}:$Port" "Green" }
-        else { Say "    [!] Remote server started but ADB status is not ok" "Yellow" }
-      } catch {
-        Say "    [!] Remote server did not answer on port $Port ($($_.Exception.Message))" "Yellow"
-      }
-      # auto-start at Windows logon
-      try {
-        $startup = [Environment]::GetFolderPath("Startup")
-        $vbsPath = Join-Path $startup "ProjectorRemoteServer.vbs"
-        $vbs = 'Set sh = CreateObject("WScript.Shell")' + "`r`n" +
-               'sh.Run """' + $runner + '"" ""' + $serverPy + '""", 0, False'
-        Set-Content -Path $vbsPath -Value $vbs -Encoding ASCII
-        Say "    Auto-start shortcut created: $vbsPath"
-      } catch {
-        Say "    [!] Could not create logon auto-start: $($_.Exception.Message)" "Yellow"
-      }
-    } else {
-      Say "    [!] Python 3 not found - start remote\start-remote.bat manually on the PC." "Yellow"
-    }
-  }
-} else {
-  Say "    [!] remote\remote_server.py not found next to setup.ps1 - skipped." "Yellow"
-}
+Say "[6/6] Phone remote summary..." "Cyan"
+$lanIp = (Run-Adb @("shell", "ip -4 addr show wlan0 2>/dev/null | grep inet | head -1"))
+$prjIp = ($lanIp -replace ".*inet\s+", "" -replace "/.*$", "").Trim()
+if (-not $prjIp) { $prjIp = ($Device -replace ":.*$", "") }
+Say "    Direct remote : http://${prjIp}:8090/   (served by the projector itself - no PC needed)"
+Say "    QR overlay    : top-right of Projectivy home (scan with phone camera, same Wi-Fi)"
 
 Say ""
 Say "============================================================" "Green"
 Say " SETUP FINISHED" "Green"
 Say "============================================================" "Green"
 Say " Projector ADB : $Device"
-Say " Phone remote  : http://${lanIp}:$Port  (open on phone, same Wi-Fi)"
+Say " Phone remote  : http://${prjIp}:8090/"
 Say " Helper page   : run pc-helper\start-server.bat if you still need Developer Options"
-Say " QR overlay app: build from qr-app\ (see remote\README.md) - optional"
 Say " Revert        : powershell -File scripts\debloat.ps1 -Device $Device -Batch restore"
 Say "============================================================" "Green"

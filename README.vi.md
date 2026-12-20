@@ -206,6 +206,6 @@ Chi tiết, phiên bản, thời gian và danh sách hoàn tác: **[`docs/RESULT
 
 ## Hỏi & Đáp
 
-**Có dùng AI không?** Có — AI (OpenCode) được dùng làm trợ lý nghiên cứu, chạy lệnh ADB, tự động hóa kiểm thử và soạn tài liệu. Mọi bước đều được thực hiện và kiểm chứng trên thiết bị thật.
+**Có dùng AI không?** Có — AI được dùng làm trợ lý nghiên cứu, tự động hóa kiểm thử và soạn tài liệu. Mọi bước đều được thực hiện và kiểm chứng trên thiết bị thật.
 
 Xem thêm: **[`docs/QNA.md`](docs/QNA.md)**

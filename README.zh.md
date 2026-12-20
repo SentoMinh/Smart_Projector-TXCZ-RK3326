@@ -206,6 +206,6 @@ adb shell setprop persist.sys.timezone Asia/Ho_Chi_Minh
 
 ## 问答
 
-**是否使用了 AI？** 是 —— 使用 AI（OpenCode）作为助手进行研究、执行 ADB 命令、自动化测试和撰写文档；所有步骤均在真实设备上执行并验证。
+**是否使用了 AI？** 是 —— AI 被用作研究、测试自动化和文档撰写的助手。所有步骤均在真实设备上执行并验证。
 
 更多问答见 **[`docs/QNA.md`](docs/QNA.md)**。

@@ -56,9 +56,8 @@ No permanent root or su was installed. The stock build is `userdebug` and
 starts as `shell` again until you run `adb root`.
 
 ### Was AI used for this project?
-Yes — AI (OpenCode) was used as an assistant for research, running ADB commands,
-automating the setup and drafting this documentation. Every step was executed and
-verified on the real device by Sento Minh.
+Yes — AI was used as an assistant for research, test automation and drafting the
+documentation. Every step was executed and verified on the real device by Sento Minh.
 
 ### Credits
 Created by **Sento Minh** (2026).

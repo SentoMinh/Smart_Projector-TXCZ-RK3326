@@ -206,6 +206,6 @@ A harmadik féltől származó appok a szerzőik tulajdonai: Projectivy Launcher
 
 ## Kérdések és válaszok
 
-**Használtatok AI-t?** Igen — az AI (OpenCode) asszisztensként segített a kutatásban, az ADB-parancsok futtatásában, a tesztelés automatizálásában és a dokumentáció megírásában. Minden lépést a valódi eszközön hajtottunk végre és ellenőriztünk.
+**Használtatok AI-t?** Igen — az AI asszisztensként segített a kutatásban, a tesztelés automatizálásában és a dokumentáció megírásában. Minden lépést a valódi eszközön hajtottunk végre és ellenőriztünk.
 
 További kérdések: **[`docs/QNA.md`](docs/QNA.md)**

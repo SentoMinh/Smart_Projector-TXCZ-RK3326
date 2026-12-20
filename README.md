@@ -224,6 +224,6 @@ Third-party apps and tools belong to their authors: Projectivy Launcher (Spocky)
 
 ## Q&A
 
-**Was AI used?** Yes — AI (OpenCode) was used as an assistant to research, run ADB commands, automate testing and draft the documentation. Everything was executed and verified on the real device.
+**Was AI used?** Yes — AI was used as an assistant for research, test automation and drafting the documentation. All steps were performed and verified on the real device.
 
 See **[`docs/QNA.md`](docs/QNA.md)** for more questions (device identity, Developer options paths, 32-bit/ABI issues, parse errors, HOME chooser after reboot, root, undo).
